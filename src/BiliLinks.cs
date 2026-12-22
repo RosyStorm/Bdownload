@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace Bdownload;
@@ -15,7 +16,7 @@ internal static class BiliLinks
 
     // Keep each URL intact so a BV code inside another site's URL is never a separate match.
     private static readonly Regex Separators = new(
-        @"[\s，。！？；：“”‘’【】（）《》〈〉、…\[\]<>""'()|,;\u0060\uFEFF\u200B]+", Options);
+        @"(?:[\s，。！？；：“”‘’【】（）《》〈〉、…\[\]<>""'()|,;\u0060\uFEFF\u200B\u200D\u2600-\u27BF\uFE0F]|[\uD83C-\uD83E][\uDC00-\uDFFF])+", Options);
 
     private static readonly Regex Link = new(
         """
@@ -47,10 +48,22 @@ internal static class BiliLinks
     internal static bool IsWeChat(string url) =>
         url.StartsWith(WeChatPrefix, StringComparison.Ordinal) && WeChatId.IsMatch(url.AsSpan(WeChatPrefix.Length));
 
+    private static readonly Regex DouyinLink = new(
+        """
+        ^ (?:(?:\#?[\u3400-\u9fff]+:?)? (?i:https?://))?
+        (?<host>(?i:(?:www\.|m\.|v\.)?douyin\.com|(?:www\.)?iesdouyin\.com))
+        (?<path>/[^?#\\]*)? (?:\?(?<query>[^#]*))? (?:\#.*)? $
+        """, Options | RegexOptions.IgnorePatternWhitespace);
+
+    private static readonly Regex DouyinUrl = new(
+        @"\Ahttps://(?:www\.douyin\.com/video/[1-9][0-9]{0,19}|v\.douyin\.com/[A-Za-z0-9_-]{1,64}/)\z", Options);
+
+    internal static bool IsDouyin(string url) => DouyinUrl.IsMatch(url);
+
     public static IReadOnlyList<string> Parse(string input)
     {
         if (string.IsNullOrWhiteSpace(input))
-            throw new FormatException("请粘贴哔哩哔哩或微信视频号链接，也可以输入 BV 号、av 号。");
+            throw new FormatException("请粘贴哔哩哔哩、微信视频号或抖音链接，也可以输入 BV 号、av 号。");
         if (input.Length > MaxLength)
             throw new FormatException($"粘贴的内容过长，请分批输入，每次最多 {MaxLength} 个字符。");
         if (Uri.TryCreate(input.Trim(), UriKind.Absolute, out var page) &&
@@ -77,32 +90,79 @@ internal static class BiliLinks
             if (start > 0 && line.TrimStart().StartsWith('【') && line[..start].TrimEnd().EndsWith('】'))
                 line = line[start..];
 
-            bool found = false;
+            var candidates = new List<(string Url, bool BareId)>();
+            bool hasCaption = line.Contains('【') || line.Contains("抖音");
             foreach (var part in Separators.Split(line))
             {
                 var token = part.TrimEnd('.');
+                if (token.Length == 0) continue;
                 var match = Link.Match(token);
-                var url = match.Success ? Normalize(match, number) : ParseWeChat(token, number);
+                var url = match.Success ? Normalize(match, number) : ParseWeChat(token, number) ?? ParseDouyin(token);
                 if (url == null)
                 {
                     if (token.Contains("://") || token.StartsWith("//", StringComparison.Ordinal)
-                        || (token.Contains('/') && token.Contains('.')))
-                        throw new FormatException($"第 {number} 行有不支持的链接，请使用哔哩哔哩视频页、番剧播放页、短链接或微信视频号分享链接。");
+                        || (token.Contains('/') && token.Contains('.') && !token.EndsWith(":/", StringComparison.Ordinal)))
+                        throw new FormatException($"第 {number} 行有不支持的链接，请使用哔哩哔哩播放页或短链接、微信视频号分享链接或抖音视频链接。");
+                    hasCaption = true;
                     continue;
                 }
+                candidates.Add((url, match.Success && match.Groups["video"].Success && !token.Contains('/')));
+            }
 
-                found = true;
+            if (candidates.Count == 0)
+                throw new FormatException($"第 {number} 行未找到哔哩哔哩、微信视频号或抖音链接，请检查网址、BV 号或 av 号。");
+            // Douyin captions may contain "AV1" and similar words. Keep explicit links
+            // in captions, and continue accepting mixed bare IDs in plain link lists.
+            bool captionedDouyin = hasCaption && candidates.Exists(c => IsDouyin(c.Url));
+            foreach (var (url, bareId) in candidates)
+            {
+                if (captionedDouyin && bareId) continue;
                 if (!seen.Add(url)) continue;
                 if (links.Count == MaxLinks)
                     throw new FormatException($"一次最多添加 {MaxLinks} 个不同的链接，请分批下载。");
                 links.Add(url);
             }
-            if (!found)
-                throw new FormatException($"第 {number} 行未找到哔哩哔哩或微信视频号链接，请检查网址、BV 号或 av 号。");
         }
         if (awaitingLink || links.Count == 0)
             throw new FormatException("请在分享标题后粘贴视频链接。");
         return links;
+    }
+
+    private static string? ParseDouyin(string token)
+    {
+        var match = DouyinLink.Match(token);
+        if (!match.Success) return null;
+        var host = match.Groups["host"].Value.ToLowerInvariant();
+        var path = match.Groups["path"].Value;
+        if (path.EndsWith('/')) path = path[..^1];
+        if (host == "v.douyin.com")
+        {
+            var shortLink = "https://v.douyin.com" + path + "/";
+            return IsDouyin(shortLink) ? shortLink : null;
+        }
+
+        string? id = null;
+        if (path.StartsWith("/share/video/", StringComparison.Ordinal))
+            id = path["/share/video/".Length..];
+        else if (host is "iesdouyin.com" or "www.iesdouyin.com")
+            return null;
+        else if (path.StartsWith("/video/", StringComparison.Ordinal))
+            id = path["/video/".Length..];
+        else if (path.Contains("//") || path.Split('/').Any(segment => segment is "." or ".."))
+            return null;
+
+        // The web player opens videos in a modal on search, profile and home pages.
+        string? modal = null;
+        foreach (var field in match.Groups["query"].Value.Split('&'))
+        {
+            var pair = field.Split('=', 2);
+            if (Uri.UnescapeDataString(pair[0]) != "modal_id") continue;
+            if (pair.Length != 2 || modal != null) return null;
+            modal = Uri.UnescapeDataString(pair[1]);
+        }
+        if (id != null && modal != null && id != modal) return null;
+        var url = "https://www.douyin.com/video/" + (id ?? modal);
+        return IsDouyin(url) ? url : null;
     }
 
     private static string? ParseWeChat(string token, int number)

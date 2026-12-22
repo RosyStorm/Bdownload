@@ -57,6 +57,7 @@ internal sealed class DownloadItem : INotifyPropertyChanged
 {
     public DownloadRequest Request { get; private set; }
     public bool IsWeChat => BiliLinks.IsWeChat(Request.Link);
+    public bool IsDouyin => BiliLinks.IsDouyin(Request.Link);
     public string Title { get; private set; }
     public string Detail { get; private set; } = "";
     public string? FilePath { get; private set; }
@@ -88,7 +89,7 @@ internal sealed class DownloadItem : INotifyPropertyChanged
     public DownloadItem(DownloadRequest request)
     {
         Request = request;
-        Title = new Uri(request.Link).PathAndQuery.Split('/')[^1];
+        Title = new Uri(request.Link).PathAndQuery.TrimEnd('/').Split('/')[^1];
         Reset();
     }
 
@@ -115,7 +116,7 @@ internal sealed class DownloadItem : INotifyPropertyChanged
         Count = 0;
         State = Stage.Waiting;
         var quality = Request.Quality == 0 ? "最高可用" : Request.Quality + "P";
-        Detail = IsWeChat ? "微信视频号  ·  等待下载" :
+        Detail = IsDouyin ? "抖音  ·  等待下载" : IsWeChat ? "微信视频号  ·  等待下载" :
             quality + (Request.AllParts ? "  ·  全部分 P" : "  ·  当前分 P") + "  ·  等待下载";
         Changed();
     }

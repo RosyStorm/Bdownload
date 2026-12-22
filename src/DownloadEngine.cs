@@ -13,7 +13,7 @@ internal record DownloadRequest(string Link, string Folder, int Quality, bool Al
 internal record Transfer(string Title, string Detail, double? Percent = null, string? File = null);
 internal record VideoInfo(string Resolution, TimeSpan Duration, bool HasAudio, long Size);
 
-internal sealed partial class DownloadEngine(string tools, HttpMessageHandler? weChatHandler = null)
+internal sealed partial class DownloadEngine(string tools, HttpMessageHandler? httpHandler = null)
 {
     private const string InfoTag = "BD_INFO ";
     private const string ProgressTag = "BD_PROGRESS ";
@@ -77,13 +77,19 @@ internal sealed partial class DownloadEngine(string tools, HttpMessageHandler? w
 
     public async Task DownloadAsync(DownloadRequest request, IProgress<Transfer> progress, CancellationToken token)
     {
-        bool weChat = BiliLinks.IsWeChat(request.Link);
-        foreach (var name in weChat ? new[] { "ffprobe" } : new[] { "yt-dlp", "ffmpeg", "ffprobe" })
+        token.ThrowIfCancellationRequested();
+        bool weChat = BiliLinks.IsWeChat(request.Link), douyin = BiliLinks.IsDouyin(request.Link);
+        foreach (var name in weChat || douyin ? new[] { "ffprobe" } : new[] { "yt-dlp", "ffmpeg", "ffprobe" })
             if (!File.Exists(Path.Combine(tools, name + ".exe")))
                 throw new FileNotFoundException($"缺少 tools\\{name}.exe，请将完整的 tools 文件夹放在程序旁。");
         if (weChat)
         {
-            await DownloadWeChatAsync(request, progress, token, weChatHandler);
+            await DownloadWeChatAsync(request, progress, token, httpHandler);
+            return;
+        }
+        if (douyin)
+        {
+            await DownloadDouyinAsync(request, progress, token, httpHandler);
             return;
         }
         var url = await ResolveAsync(request.Link, request.AllParts, token);

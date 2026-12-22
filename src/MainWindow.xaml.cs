@@ -77,14 +77,24 @@ public partial class MainWindow : Window
         bool hasText = Links.Text.Length > 0;
         Placeholder.Visibility = hasText ? Visibility.Collapsed : Visibility.Visible;
         EmptyInput.Visibility = hasText ? Visibility.Visible : Visibility.Collapsed;
-        bool onlyWeChat = false;
-        if (Links.Text.Contains("weixin.qq.com", StringComparison.OrdinalIgnoreCase))
+        bool weChat = false, douyin = false, hasBili = true;
+        if (hasText)
         {
-            try { onlyWeChat = BiliLinks.Parse(Links.Text).All(BiliLinks.IsWeChat); }
+            try
+            {
+                var links = BiliLinks.Parse(Links.Text);
+                weChat = links.Any(BiliLinks.IsWeChat);
+                douyin = links.Any(BiliLinks.IsDouyin);
+                hasBili = links.Any(s => !BiliLinks.IsWeChat(s) && !BiliLinks.IsDouyin(s));
+            }
             catch (FormatException) { } // Incomplete input is validated on submit.
         }
-        BiliOptions.Visibility = onlyWeChat ? Visibility.Collapsed : Visibility.Visible;
-        WeChatOptions.Visibility = onlyWeChat ? Visibility.Visible : Visibility.Collapsed;
+        BiliOptions.Visibility = hasBili ? Visibility.Visible : Visibility.Collapsed;
+        DirectOptions.Visibility = hasBili ? Visibility.Collapsed : Visibility.Visible;
+        WeChatOptions.Visibility = weChat ? Visibility.Visible : Visibility.Collapsed;
+        DouyinOptions.Visibility = douyin ? Visibility.Visible : Visibility.Collapsed;
+        ResolverPanel.Visibility = douyin && !weChat ? Visibility.Collapsed : Visibility.Visible;
+        DouyinHint.Visibility = douyin && !weChat ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void Paste(object sender, RoutedEventArgs e)
@@ -130,8 +140,8 @@ public partial class MainWindow : Window
         try
         {
             var links = BiliLinks.Parse(Links.Text);
-            var requests = links.Select(link => BiliLinks.IsWeChat(link)
-                    ? new DownloadRequest(link, _folder, 0, false, Resolver.IsChecked == true)
+            var requests = links.Select(link => BiliLinks.IsWeChat(link) || BiliLinks.IsDouyin(link)
+                    ? new DownloadRequest(link, _folder, 0, false, BiliLinks.IsWeChat(link) && Resolver.IsChecked == true)
                     : new DownloadRequest(link, _folder, Qualities[Quality.SelectedIndex], Parts.SelectedIndex == 1))
                 .Where(request => !AlreadyActive(request)).ToList();
             if (requests.Count == 0) { ShowNotice("相同任务已在下载队列中。"); return; }
@@ -281,13 +291,15 @@ public partial class MainWindow : Window
 
     private void Help(object sender, RoutedEventArgs e) =>
         MessageBox.Show(this, """
-            粘贴哔哩哔哩链接、BV / av 号或微信视频号分享短链，每行一个。点击“开始下载”或按 Ctrl + Enter。
+            粘贴哔哩哔哩链接、BV / av 号、抖音或微信视频号分享链接，每行一个。点击“开始下载”或按 Ctrl + Enter。
+
+            抖音支持视频页、分享短链和复制的分享文案。程序直接读取公开分享页，保留分享版水印，不使用第三方解析。
 
             视频号优先使用微信公开预览。如果只返回封面，可选择“允许视频号第三方解析”。开启后，新建或重试任务会在需要时把视频号短链发送到 ynvan.com，对方可看到短链和请求 IP。重启后开关自动关闭。
 
             “当前分 P”保留链接里的 p 参数，未指定时取第一集。“全部分 P”会保存该视频的所有分 P。番剧单集链接只取这一集，整季链接按所选范围处理。
 
-            画质和分 P 设置只用于 B 站，支持续传时会接着下载。视频号按网页可用画质保存为 MP4，停止后再次下载会从头开始。
+            画质和分 P 设置只用于 B 站，支持续传时会接着下载。抖音和微信视频号按分享页画质保存为 MP4，停止后再次下载会从头开始。
 
             保存目录和最近 100 条记录保存在本机。移除或清空记录不会删除视频。请仅下载有权保存的公开内容。
             """, "使用说明  ·  Bdownload", MessageBoxButton.OK, MessageBoxImage.Information);

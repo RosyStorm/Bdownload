@@ -1,18 +1,31 @@
-# Bdownload · 哔哩哔哩与微信视频号下载
+# Bdownload · 哔哩哔哩、抖音与微信视频号下载
 
-[下载 Windows x64 便携包](https://github.com/RosyStorm/Bdownload/releases/latest/download/Bdownload-win-x64.zip) · [查看版本与校验值](https://github.com/RosyStorm/Bdownload/releases/latest)
+[下载 Windows x64 安装版](https://github.com/RosyStorm/Bdownload/releases/download/v1.2.0/Bdownload-Setup-1.2.0-x64.exe) · [下载免安装便携包](https://github.com/RosyStorm/Bdownload/releases/latest/download/Bdownload-win-x64.zip) · [查看版本与校验值](https://github.com/RosyStorm/Bdownload/releases/latest)
 
 适用于 Windows 10 / 11 x64。下载好的 MP4 可以离线播放、复制到其他硬盘或自行备份。程序不会定期清理视频。
 
-## 第一次使用
+## 安装与启动
 
-1. 如果使用压缩包，请先完整解压，保留 `Bdownload.exe` 旁边的 `tools` 文件夹。双击 `Bdownload.exe` 即可打开，无需安装 Python、.NET 或 FFmpeg。
-2. 在微信视频号的分享菜单中选择“复制链接”，或复制[哔哩哔哩](https://www.bilibili.com/)视频播放页链接、分享短链或 BV 号。
-3. 点击“粘贴链接”或按 Ctrl + V。可以混合粘贴两个平台的链接，每行一个，每批最多 100 个不同链接。
-4. 确认保存位置，按需勾选“允许视频号第三方解析”。点击“开始下载”或按 Ctrl + Enter。
-5. 下载完成后，点击“播放”或文件夹图标。默认目录是当前 Windows 用户的“视频”文件夹下的 `Bdownload`。
+- **安装版**适合日常使用。运行 `Bdownload-Setup-1.2.0-x64.exe`，按向导操作。程序安装到当前用户的 `%LOCALAPPDATA%\Programs\Bdownload`，可从开始菜单启动，也可选择创建桌面快捷方式。更新前先退出程序。可通过 Windows“已安装的应用”卸载，卸载会保留已下载的视频和个人设置。
+- **便携版**解压后双击 `Bdownload.exe`，保留旁边的 `tools` 文件夹。两个版本都已包含运行环境和下载组件，共用当前用户的下载记录和设置。
+- 本版本没有代码签名。可用 PowerShell 的 `Get-FileHash` 核对下载文件的 SHA-256 与发布页是否一致。
+
+## 保存视频
+
+1. 在抖音或微信视频号的分享菜单中选择“复制链接”，或复制[哔哩哔哩](https://www.bilibili.com/)视频播放页链接、分享短链或 BV 号。
+2. 点击“粘贴链接”或按 Ctrl + V。可以混合粘贴三个平台的链接，每行一个，每批最多 100 个不同链接。
+3. 确认保存位置。只有微信视频号任务可选用第三方解析。点击“开始下载”或按 Ctrl + Enter。
+4. 下载完成后，点击“播放”或文件夹图标。默认目录是当前 Windows 用户的“视频”文件夹下的 `Bdownload`。
 
 首次使用可用[这段约 13 秒的公开素材](https://www.bilibili.com/video/BV1gE411a7hi/)试一下。
+
+## 抖音
+
+支持 `https://www.douyin.com/video/…` 视频页、`https://v.douyin.com/…/` 短链、移动分享页和带 `modal_id` 的网页链接。可以直接粘贴含短链的分享文案。
+
+- 程序直接读取抖音公开分享页，保留分享版画质和水印。下载时不读取浏览器 Cookie，也不会把抖音链接发送给视频号解析服务。
+- 每个视频保存为单个 MP4 文件，文件名含作者、标题和作品编号。程序检查文件格式、视频轨道和时长，验证通过后才写入最终文件。停止后会清理临时文件，再次下载从头开始。
+- 仅支持公开可下载的单条视频。图集、直播、需登录或受限的作品不支持。若短链失效，请复制完整播放页链接。遇到暂不支持的视频服务器，可稍后重试。
 
 ## 微信视频号
 
@@ -20,7 +33,7 @@
 
 默认仅请求微信公开预览。部分作品只提供标题和封面，遇到这种情况可以勾选 **允许视频号第三方解析**，然后点击任务旁的“重试”。
 
-- 开启后，新建或重试的视频号任务在微信未返回视频地址时，会向[求原图的公开解析服务](https://ynvan.com/wechat-channels)提交规范化的视频号短链。服务方可见该链接和请求 IP。程序不会发送账号信息、浏览器 Cookie、本地文件、其他粘贴文字或 B 站链接。
+- 开启后，新建或重试的视频号任务在微信未返回视频地址时，会向[求原图的公开解析服务](https://ynvan.com/wechat-channels)提交规范化的视频号短链。服务方可见该链接和请求 IP。程序不会向该服务发送账号信息、浏览器 Cookie、本地文件、其他粘贴文字、抖音或 B 站链接。
 - 关闭开关也会取消尚在排队的任务使用第三方解析的许可。已发出的请求无法撤回。重新打开程序后开关默认关闭。
 - 程序核对微信预览的作者、文案和作品链接后，直接从腾讯视频服务器下载 MP4。下载前后的地址只在本次任务中使用，历史记录中保留分享短链。只有封面、信息不匹配或文件检查失败时不会把任务标为已完成。
 - 视频号按网页提供的画质保存。文件名包含作品标识，重复下载会保留已有的同名文件。点击“停止”会清理未完成的临时文件，下次从头下载。直播、图集、私密及付费内容不在支持范围内。第三方服务不可用或限流时可稍后重试。
@@ -59,13 +72,17 @@
 .\build.ps1
 dotnet run --project .\tests\Checks.csproj -c Release
 .\build.ps1 -Package
+.\installer\build-installer.ps1
 ```
 
 `setup-tools.ps1` 下载依赖组件并核对 SHA-256，解压时使用支持 7z 的 Windows tar 或安装在默认目录的 7-Zip。运行 `.\setup-tools.ps1 -VerifyOnly` 可离线校验已有组件。构建结果位于项目根目录，使用 `-Package` 时同时生成包含运行环境和组件的 `Bdownload-win-x64.zip`。
 
-可选的 B 站联网测试会把测试视频保存到 `.check` 目录。视频号联网测试需要自行提供有权使用的公开分享短链，运行时会启用上文所述的第三方解析服务。
+最后一步用校验过的 NSIS 编译器生成当前用户安装包。运行 `.\installer\build-installer.ps1 -SmokeTest` 可在独立目录验证安装、覆盖安装、卸载和用户文件保留。
+
+可选的联网测试会把测试视频保存到 `.check` 目录。抖音、微信视频号测试需提供有权使用的公开视频链接。视频号联网测试会启用上文所述的第三方解析服务。
 
 ```powershell
 dotnet run --project .\tests\Checks.csproj -c Release -- --online --ui-online
+dotnet run --project .\tests\Checks.csproj -c Release -- --douyin-online "https://v.douyin.com/REPLACE_WITH_ID/"
 dotnet run --project .\tests\Checks.csproj -c Release -- --wechat-online "https://weixin.qq.com/sph/REPLACE_WITH_ID"
 ```

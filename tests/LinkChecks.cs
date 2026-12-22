@@ -64,6 +64,50 @@ internal static class LinkChecks
             Reject(value);
         Reject($"{Id}\r\n\r\n未知内容", "第 3 行");
         Reject($"{Id}\nhttps://evil.example", "第 2 行");
+        CheckDouyin();
+    }
+
+    private static void CheckDouyin()
+    {
+        const string id = "7123456789012345678";
+        const string video = "https://www.douyin.com/video/" + id;
+        const string shortLink = "https://v.douyin.com/Ab-C_dE123/";
+        Expect(video, video);
+        Expect($"（{video}/?previous_page=web&from=share#top）。", video);
+        Expect($"douyin.com/video/{id} http://WWW.DOUYIN.COM/video/{id}/", video);
+        Expect($"https://m.douyin.com/share/video/{id}/?from=copy", video);
+        Expect($"https://www.iesdouyin.com/share/video/{id}/?share_app_id=1#abc", video);
+        Expect($"https://www.douyin.com/?modal_id={id}", video);
+        Expect($"https://douyin.com/user/MockUser?showTab=post&amp;modal_id={id}#top", video);
+        Expect($"https://www.douyin.com/search/示例?modal_id=%37{id[1..]}&type=general", video);
+        Expect($"{shortLink}?a=b#top，v.douyin.com/Ab-C_dE123", shortLink);
+        Expect($"3.21 复制打开抖音，看看【测试用户的作品】 AV1 视频编码🎬{shortLink} 02/26 k@w.SY abC:/", shortLink);
+        Expect($"抖音分享{video}🔥，打开抖音直接观看。", video);
+        Expect($"【AV42 测试】❤️{shortLink}！ k@w.SY:/ 01/21", shortLink);
+        Expect($"【视频标题】\n{shortLink} {Video}{Id}，{Share} {video}\n{shortLink}", shortLink, Video + Id, Share, video);
+        Expect($"{Id} {shortLink} av42 {Share}", Video + Id, shortLink, Video + "av42", Share);
+        if (!BiliLinks.IsDouyin(video) || !BiliLinks.IsDouyin(shortLink) || BiliLinks.IsDouyin(Share)
+            || BiliLinks.IsDouyin(Video + Id) || BiliLinks.IsDouyin(shortLink + "x") || BiliLinks.IsDouyin(video + "?a=b"))
+            throw new Exception("Unexpected classification of normalized Douyin links");
+
+        foreach (var value in new[]
+        {
+            "https://www.douyin.com/", "https://www.douyin.com/video/", "https://www.douyin.com/video/0",
+            "https://douyin.com/video/0123", "https://douyin.com/video/-1", "https://www.douyin.com/video/abc",
+            video + "123", video + "/other", video + "/../video/1", video + "?modal_id=42",
+            "https://www.douyin.com/user/profile?modal_id=", "https://douyin.com?modal_id=abc",
+            "https://www.douyin.com/?modal_id=123&modal_id=456", "https://www.douyin.com/?modal_id=2%2F3",
+            "https://www.douyin.com/#modal_id=123", "https://m.douyin.com/share/video/abc/",
+            "https://www.iesdouyin.com/?modal_id=123", "https://v.douyin.com/", shortLink + "extra",
+            "https://v.douyin.com/id%2Ftwo", "https://v.douyin.com/" + new string('a', 65),
+            "https://v.douyin.com.evil.example/Abcd/", "https://www.douyin.com@evil.example/video/123",
+            "https://evil.example@www.douyin.com/video/123", "https://www.douyin.com:8080/video/42",
+            "https://notdouyin.com/video/123", "https://other.douyin.com/?modal_id=123",
+            "https://www.iesdouyin.com.example/share/video/123/", $"https://evil.example/?url={video}",
+            $"https://evil.example/分享{shortLink}", $"ftp://www.douyin.com/video/{id}",
+            $"{Share} https://evil.example/{id}"
+        })
+            Reject(value, "抖音");
     }
 
     private static void Expect(string input, params string[] expected)

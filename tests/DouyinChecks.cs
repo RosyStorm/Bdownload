@@ -1,0 +1,151 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Bdownload;
+
+internal static class DouyinChecks
+{
+    private const string Id = "1234567890123456789";
+    private const string Short = "https://v.douyin.com/MockShort/";
+    private const string Full = "https://www.douyin.com/video/" + Id;
+    private const string Share = "https://www.iesdouyin.com/share/video/" + Id + "/";
+    private const string Play = "https://aweme.snssdk.com/aweme/v1/playwm/?video_id=mock&token=SECRET";
+    private const string Media = "https://v1.douyinvod.com/foo.mp4";
+
+    public static async Task RunAsync(string tools, string output)
+    {
+        tools = Path.GetFullPath(tools);
+        var root = Directory.CreateDirectory(Path.Combine(output, "抖音 " + Guid.NewGuid().ToString("N")[..8])).FullName;
+        var sample = await WeChatChecks.MakeSampleAsync(tools, root);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var token = timeout.Token;
+
+        async Task RejectAsync(string test, params (string Url, HttpResponseMessage Reply)[] steps)
+        {
+            using var mock = new Script(steps);
+            var request = new DownloadRequest(steps[0].Url == Short ? Short : Full, Path.Combine(root, test), 0, false);
+            try
+            {
+                await new DownloadEngine(tools, mock).DownloadAsync(request, mock, token);
+                throw new Exception(test + " unexpectedly succeeded");
+            }
+            catch (InvalidDataException e)
+            {
+                Check(!e.Message.Contains("SECRET"), test + " leaked a media token");
+            }
+            Check(mock.Complete && mock.Saved == null && Empty(request.Folder), test + " failed at the wrong step or left a file");
+        }
+
+        await RejectAsync("short-redirect", (Short, Redirect(Share.Replace("douyin.com", "douyin.com.example"))));
+        await RejectAsync("not-a-video", (Share, Html("<html>Unavailable</html>")));
+        await RejectAsync("wrong-id", (Share, Page(id: "1234567890123456788")));
+        await RejectAsync("download-disabled", (Share, Page(disabled: true)));
+        await RejectAsync("untrusted-player", (Share, Page(url: Play.Replace("snssdk.com", "snssdk.com.example"))));
+        await RejectAsync("untrusted-cdn", (Share, Page()), (Play, Redirect(Media.Replace("douyinvod.com", "douyinvod.com.example"))));
+        await RejectAsync("downgrade", (Share, Page()), (Play, Redirect(Media.Replace("https:", "http:"))));
+        await RejectAsync("html-media", (Share, Page()), (Play, Redirect(Media)), (Media, Html("<html>Unavailable</html>")));
+        await RejectAsync("bad-video", (Share, Page()), (Play, Redirect(Media)), (Media, Video(sample[..32])));
+        await RejectAsync("too-short", (Share, Page(duration: 30000)), (Play, Redirect(Media)), (Media, Video(sample)));
+
+        // Cancel after data reaches the temporary file, before the final chunk.
+        var partial = new byte[512 * 1024];
+        sample.CopyTo(partial, 0);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
+        using var interrupted = new Script((Share, Page()), (Play, Redirect(Media)), (Media, Video(partial))) { Stop = stop };
+        var request = new DownloadRequest(Full, Path.Combine(root, "保存"), 0, false);
+        try
+        {
+            await new DownloadEngine(tools, interrupted).DownloadAsync(request, interrupted, stop.Token);
+            throw new Exception("Douyin cancellation did not stop the transfer");
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested && !token.IsCancellationRequested) { }
+        Check(interrupted.Complete && interrupted.Saved == null && Empty(request.Folder), "Cancellation left a partial file");
+
+        using var first = new Script((Short, Redirect(Share + "?from=share")), (Share, Page()),
+            (Play, Redirect(Media)), (Media, Video(sample)));
+        await new DownloadEngine(tools, first).DownloadAsync(request with { Link = Short }, first, token);
+        Check(first.Complete && first.Saved is { Percent: 100 } && first.Saved.Title.Contains("海边"), "Missing Douyin completion");
+        var path = first.Saved!.File!;
+        Check(DownloadEngine.IsOutputFile(request.Folder, path) && sample.SequenceEqual(await File.ReadAllBytesAsync(path, token)),
+            "The saved MP4 must match the public share stream");
+
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddDays(-1));
+        var written = File.GetLastWriteTimeUtc(path);
+        using var retry = new Script((Share, Page()));
+        await new DownloadEngine(tools, retry).DownloadAsync(request, retry, token);
+        Check(retry.Complete && retry.Saved?.File == path && File.GetLastWriteTimeUtc(path) == written &&
+            Directory.EnumerateFiles(request.Folder, "*", SearchOption.AllDirectories).Single() == path,
+            "The full link should reuse the short link's file without fetching the media again");
+    }
+
+    private static bool Empty(string folder) => !Directory.Exists(folder) ||
+        !Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Any();
+
+    private static HttpResponseMessage Page(string id = Id, string url = Play, bool disabled = false, int duration = 1000)
+    {
+        var item = new Dictionary<string, object> {
+            ["aweme_id"] = id, ["aweme_type"] = 0, ["desc"] = "海边", ["author"] = new { nickname = "作者" },
+            ["video"] = new { duration, play_addr = new { url_list = new[] { url } } }
+        };
+        if (disabled) item["allow_download"] = false;
+        var loaderData = new Dictionary<string, object?> {
+            ["video_layout"] = null,
+            ["video_(id)/page"] = new { videoInfoRes = new { status_code = 0, item_list = new[] { item } } }
+        };
+        return Html("<script>window._ROUTER_DATA = " + JsonSerializer.Serialize(new { loaderData }) + ";</script>");
+    }
+
+    private static HttpResponseMessage Html(string text) => new(HttpStatusCode.OK)
+    {
+        Content = new StringContent(text, Encoding.UTF8, "text/html")
+    };
+
+    private static HttpResponseMessage Redirect(string url) => new(HttpStatusCode.Found)
+    {
+        Headers = { Location = new Uri(url) }
+    };
+
+    private static HttpResponseMessage Video(byte[] bytes) => new(HttpStatusCode.OK)
+    {
+        Content = new ByteArrayContent(bytes) { Headers = { ContentType = new("video/mp4") } }
+    };
+
+    private sealed class Script(params (string Url, HttpResponseMessage Reply)[] steps) : HttpMessageHandler, IProgress<Transfer>
+    {
+        private int index;
+        public bool Complete => index == steps.Length;
+        public CancellationTokenSource? Stop { get; init; }
+        public Transfer? Saved { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            Check(request.Method == HttpMethod.Get && index < steps.Length && request.RequestUri!.AbsoluteUri == steps[index].Url,
+                $"Unexpected Douyin request at step {index + 1}");
+            Check(!request.Headers.Contains("Cookie") && request.Headers.Authorization == null, "Unexpected credentials");
+            var response = steps[index++].Reply;
+            response.RequestMessage = request;
+            return Task.FromResult(response);
+        }
+
+        public void Report(Transfer update)
+        {
+            Check(!update.ToString().Contains("SECRET"), "Douyin progress exposed a temporary media URL");
+            if (update.File != null) Saved = update;
+            else if (update.Percent is > 0 and < 100) Stop?.Cancel();
+        }
+    }
+
+    private static void Check(bool condition, string message)
+    {
+        if (!condition) throw new Exception(message);
+    }
+}

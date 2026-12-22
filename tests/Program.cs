@@ -32,8 +32,16 @@ internal static class Program
                 LinkChecks.Run();
                 await EngineChecks.RunAsync(tools, root, args.Contains("--online"));
                 await WeChatChecks.RunAsync(tools, root);
+                await DouyinChecks.RunAsync(tools, root);
                 Console.WriteLine("Link and engine checks passed.");
                 await TestWindow(Path.Combine(root, "ui"), tools, args.Contains("--ui-online"));
+                int douyin = Array.IndexOf(args, "--douyin-online");
+                if (douyin >= 0)
+                {
+                    if (douyin + 1 >= args.Length)
+                        throw new ArgumentException("Supply a public Douyin share or video link after --douyin-online.");
+                    await TestDouyinWindow(root, tools, args[douyin + 1]);
+                }
                 if (wx >= 0)
                 {
                     var destination = wx + 2 < args.Length && !args[wx + 2].StartsWith("--", StringComparison.Ordinal)
@@ -88,6 +96,38 @@ internal static class Program
             "Persist share, never persist permission");
     }
 
+    private static async Task TestDouyinWindow(string root, string tools, string link)
+    {
+        var canonical = BiliLinks.Parse(link).Single();
+        Check(BiliLinks.IsDouyin(canonical), "Use a Douyin link");
+        var folder = Path.Combine(root, "Douyin");
+        var settings = Path.Combine(folder, "window.json");
+        new Preferences(folder, 720, []).Save(settings);
+        var window = new MainWindow(settings, tools) {
+            ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -30000, Top = -30000
+        };
+        window.Show();
+        window.Resolver.IsChecked = true;
+        window.Links.Text = link;
+        Check(window.DouyinOptions.IsVisible && !window.BiliOptions.IsVisible && !window.ResolverPanel.IsVisible,
+            "Incorrect Douyin controls");
+        await Capture(window, "douyin-share");
+        Click(window.StartButton);
+        var task = window.Items.Single();
+        Check(task.IsDouyin && !task.Request.AllowPublicResolver && !task.Request.AllParts && task.Request.Quality == 0,
+            "Do not use Bilibili or WeChat settings for Douyin");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        while (task.IsActive) await Task.Delay(100, timeout.Token);
+        Console.WriteLine($"{task.Title} | {task.Detail} | {task.FilePath}");
+        await Capture(window, "douyin-result");
+        window.Close();
+        Check(task.Completed && File.Exists(task.FilePath), "Missing Douyin MP4");
+        var video = await new DownloadEngine(tools).ProbeAsync(task.FilePath!, timeout.Token);
+        Console.WriteLine(video);
+        Check(Preferences.Read(settings).History.Single().Request.Link == canonical, "Restore Douyin history");
+    }
+
     private static async Task TestWindow(string folder, string tools, bool online)
     {
         const string link = "https://www.bilibili.com/video/BV1gE411a7hi";
@@ -105,6 +145,14 @@ internal static class Program
         var window = OpenWindow();
         await Capture(window, "empty");
         Check(window.Quality.SelectedIndex == 4 && window.Empty.IsVisible, "Default form");
+        window.Links.Text = "https://v.douyin.com/Mock1/";
+        Check(window.DouyinOptions.IsVisible && !window.WeChatOptions.IsVisible && !window.ResolverPanel.IsVisible,
+            "Show only Douyin controls");
+        window.Links.AppendText("\r\nhttps://weixin.qq.com/sph/MockShare1");
+        Check(window.DouyinOptions.IsVisible && window.WeChatOptions.IsVisible && window.ResolverPanel.IsVisible,
+            "Show both platforms");
+        window.Links.AppendText("\r\n" + link);
+        Check(window.BiliOptions.IsVisible && !window.DirectOptions.IsVisible, "Keep Bilibili options for mixed queues");
         window.Links.Text = "https://www.bilibili.com/";
         Click(window.StartButton);
         Check(window.Notice.IsVisible && window.Items.Count == 0, "Homepage must be rejected");

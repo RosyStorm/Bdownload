@@ -164,7 +164,7 @@ internal static class WeChatChecks
         }
     }
 
-    private static async Task<byte[]> MakeSampleAsync(string tools, string root)
+    internal static async Task<byte[]> MakeSampleAsync(string tools, string root)
     {
         var path = Path.Combine(root, "sample.mp4");
         var start = new ProcessStartInfo(Path.Combine(tools, "ffmpeg.exe"))
