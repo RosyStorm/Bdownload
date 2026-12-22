@@ -1,0 +1,41 @@
+随附的 Windows x64 命令行工具
+
+Bdownload.exe 包含 .NET 8.0.34 Windows Desktop 运行环境。
+来源 https://github.com/dotnet/runtime 和 https://github.com/dotnet/wpf
+许可和第三方声明见 NET-LICENSE.txt、NET-WINDOWS-DESKTOP-LICENSE.txt 和 NET-THIRD-PARTY-NOTICES.txt。
+
+本目录记录首次打包时的版本和校验值。三个程序均为上游发布的原始文件。
+如自行更新，请参考对应版本的许可和校验值。
+
+yt-dlp 2026.12.12
+
+项目及贡献者  https://github.com/yt-dlp/yt-dlp
+版本说明  https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12
+源代码  https://github.com/yt-dlp/yt-dlp/tree/2026.12.12
+程序  https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp.exe
+校验表  https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/SHA2-256SUMS
+
+yt-dlp 主项目采用 Unlicense，见 yt-dlp-LICENSE.txt。
+上游发布的 Windows 可执行文件包含第三方组件，整体采用 GPL v3 或更新版本。
+请参阅 GPL-3.0.txt 和 yt-dlp-THIRD_PARTY_LICENSES.txt。
+
+FFmpeg 和 FFprobe 9.1
+
+Copyright (c) 2000-2026 the FFmpeg developers
+项目  https://ffmpeg.org/
+原始构建  Gyan Doshi，https://www.gyan.dev/ffmpeg/builds/
+源代码  https://github.com/FFmpeg/FFmpeg/commit/74e4393595
+发布包  https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-9.1-essentials_build.7z
+校验值  https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-9.1-essentials_build.7z.sha256
+
+Windows 静态构建采用 GPL v3。许可见 GPL-3.0.txt，构建配置见 ffmpeg-README.txt。
+
+与上游校验值核对通过的 SHA-256
+
+4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6  yt-dlp.exe
+835b9a733445ba7a56a37a26cf7bde84e2f3ce7da2a8ec984276bb2abb1b922c  ffmpeg-9.1-essentials_build.7z
+
+解压后计算的 SHA-256
+
+ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07  ffmpeg.exe
+df0199f606faa88e9ad192732a7c3987acfb647663534c297772e17730611a08  ffprobe.exe

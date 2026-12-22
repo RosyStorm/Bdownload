@@ -1,0 +1,312 @@
+using Microsoft.Win32;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Net.Http;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+
+namespace Bdownload;
+
+public partial class MainWindow : Window
+{
+    private readonly string _settings;
+    private readonly DownloadEngine _engine;
+    internal readonly ObservableCollection<DownloadItem> Items = [];
+    private static readonly int[] Qualities = [0, 2160, 1080, 720, 480, 360];
+    private CancellationTokenSource? _cancellation;
+    private bool _busy, _exiting;
+    private string _folder;
+
+    public MainWindow() : this(
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Bdownload", "settings.json"),
+        Path.Combine(AppContext.BaseDirectory, "tools")) { }
+
+    internal MainWindow(string settings, string tools)
+    {
+        _settings = settings;
+        _engine = new(tools);
+        var prefs = Preferences.Read(_settings);
+        _folder = prefs.Folder;
+        InitializeComponent();
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+        Width = Math.Min(Width, SystemParameters.WorkArea.Width);
+        FolderText.Text = _folder;
+        Quality.SelectedIndex = Math.Max(0, Array.IndexOf(Qualities, prefs.Quality));
+        foreach (var entry in prefs.History) Items.Add(new DownloadItem(entry));
+        Queue.ItemsSource = Items;
+        RefreshQueue();
+        Loaded += (_, _) => Links.Focus();
+    }
+
+    private void Save()
+    {
+        try
+        {
+            var records = Items.Where(i => i.IsActive).Concat(Items.Where(i => !i.IsActive).Take(100));
+            new Preferences(_folder, Qualities[Quality.SelectedIndex], records.Select(i => i.Snapshot()).ToList()).Save(_settings);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ShowNotice("无法写入本地设置。下载仍可继续，但重启后可能无法恢复记录。");
+        }
+    }
+
+    internal void RefreshQueue()
+    {
+        var active = Items.Count(i => i.IsActive);
+        Empty.Visibility = Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Queue.Visibility = Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ClearHistory.Visibility = Items.Count > active ? Visibility.Visible : Visibility.Collapsed;
+        QueueCount.Text = Items.Count.ToString();
+        StartLabel.Text = active > 0 ? "加入队列" : "开始下载";
+    }
+
+    private void ShowNotice(string text = "")
+    {
+        Notice.Text = text;
+        Notice.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!IsInitialized) return;
+        ShowNotice();
+        bool hasText = Links.Text.Length > 0;
+        Placeholder.Visibility = hasText ? Visibility.Collapsed : Visibility.Visible;
+        EmptyInput.Visibility = hasText ? Visibility.Visible : Visibility.Collapsed;
+        bool onlyWeChat = false;
+        if (Links.Text.Contains("weixin.qq.com", StringComparison.OrdinalIgnoreCase))
+        {
+            try { onlyWeChat = BiliLinks.Parse(Links.Text).All(BiliLinks.IsWeChat); }
+            catch (FormatException) { } // Incomplete input is validated on submit.
+        }
+        BiliOptions.Visibility = onlyWeChat ? Visibility.Collapsed : Visibility.Visible;
+        WeChatOptions.Visibility = onlyWeChat ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void Paste(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var value = Clipboard.GetText().Trim();
+            if (value.Length == 0) { ShowNotice("剪贴板中没有文本，请先复制视频链接。"); return; }
+            Links.Text = string.IsNullOrWhiteSpace(Links.Text) ? value : Links.Text.TrimEnd() + Environment.NewLine + value;
+            Links.CaretIndex = Links.Text.Length;
+            Links.ScrollToEnd();
+            Links.Focus();
+        }
+        catch (System.Runtime.InteropServices.ExternalException) { ShowNotice("无法读取剪贴板，请用 Ctrl + V 粘贴。"); }
+    }
+
+    private void ClearInput(object sender, RoutedEventArgs e)
+    {
+        Links.Clear();
+        Links.Focus();
+    }
+
+    private void WindowKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            e.Handled = true;
+            Enqueue();
+        }
+    }
+
+    private void StartClick(object sender, RoutedEventArgs e) => Enqueue();
+
+    private int QueueEnd()
+    {
+        for (int i = Items.Count - 1; i >= 0; i--)
+            if (Items[i].IsActive) return i + 1;
+        return 0;
+    }
+
+    private void Enqueue()
+    {
+        try
+        {
+            var links = BiliLinks.Parse(Links.Text);
+            var requests = links.Select(link => BiliLinks.IsWeChat(link)
+                    ? new DownloadRequest(link, _folder, 0, false, Resolver.IsChecked == true)
+                    : new DownloadRequest(link, _folder, Qualities[Quality.SelectedIndex], Parts.SelectedIndex == 1))
+                .Where(request => !AlreadyActive(request)).ToList();
+            if (requests.Count == 0) { ShowNotice("相同任务已在下载队列中。"); return; }
+            var at = QueueEnd();
+            var first = at;
+            foreach (var request in requests) Items.Insert(at++, new(request));
+            Links.Clear();
+            ShowNotice();
+            RefreshQueue();
+            Queue.ScrollIntoView(Items[first]);
+            Save();
+            RunQueue();
+        }
+        catch (FormatException e) { ShowNotice(e.Message); Links.Focus(); }
+    }
+
+    private bool AlreadyActive(DownloadRequest request) =>
+        Items.Any(i => i.IsActive && (i.Request == request ||
+            (i.IsWeChat && i.Request.Link == request.Link && i.Request.Folder == request.Folder)));
+
+    private async void RunQueue()
+    {
+        if (_busy || _exiting) return;
+        _busy = true;
+        try
+        {
+            while (!_exiting && Items.FirstOrDefault(i => i.State == Stage.Waiting) is { } item)
+            {
+                // Switching off also withdraws consent for jobs still waiting in the queue.
+                if (Resolver.IsChecked != true) item.SetResolver(false);
+                using var current = new CancellationTokenSource();
+                _cancellation = current;
+                item.Start();
+                var progress = new Progress<Transfer>(item.Update);
+                try
+                {
+                    await Task.Run(() => _engine.DownloadAsync(item.Request, progress, current.Token));
+                    item.Finish();
+                }
+                catch (Exception) when (current.IsCancellationRequested) { item.Stop(); }
+                catch (Exception e)
+                {
+                    item.Fail(e switch
+                    {
+                        OperationCanceledException => "连接或文件检查超时，请重试。",
+                        UnauthorizedAccessException => "没有写入权限，请更换保存目录。",
+                        HttpRequestException => "无法连接短链接，请检查网络或使用完整视频链接。",
+                        _ => e.Message
+                    });
+                }
+                finally
+                {
+                    _cancellation = null;
+                    RefreshQueue();
+                    Save();
+                }
+            }
+        }
+        finally
+        {
+            _busy = false;
+            if (_exiting) Close();
+        }
+    }
+
+    private void CancelClick(object sender, RoutedEventArgs e)
+    {
+        var item = (DownloadItem)((Button)sender).DataContext;
+        if (item.IsRunning)
+        {
+            item.Stopping();
+            _cancellation?.Cancel();
+        }
+        else if (item.State == Stage.Waiting) item.Stop();
+        RefreshQueue();
+        Save();
+    }
+
+    private void RetryClick(object sender, RoutedEventArgs e)
+    {
+        var item = (DownloadItem)((Button)sender).DataContext;
+        if (!item.CanRetry) return;
+        if (AlreadyActive(item.Request)) { ShowNotice("相同任务已在下载队列中。"); return; }
+        ShowNotice();
+        Items.Remove(item);
+        var at = QueueEnd();
+        item.SetResolver(Resolver.IsChecked == true);
+        item.Reset();
+        Items.Insert(at, item);
+        RefreshQueue();
+        Queue.ScrollIntoView(item);
+        Save();
+        RunQueue();
+    }
+
+    private void ClearRecords(object sender, RoutedEventArgs e)
+    {
+        foreach (var item in Items.Where(i => !i.IsActive).ToList()) Items.Remove(item);
+        RefreshQueue();
+        Save();
+    }
+
+    private void RemoveClick(object sender, RoutedEventArgs e)
+    {
+        var item = (DownloadItem)((Button)sender).DataContext;
+        if (item.IsActive) return;
+        Items.Remove(item);
+        RefreshQueue();
+        Save();
+    }
+
+    private void PickFolder(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog { Title = "选择 MP4 文件的保存目录", Multiselect = false };
+        if (Directory.Exists(_folder)) dialog.InitialDirectory = _folder;
+        if (dialog.ShowDialog(this) != true) return;
+        _folder = dialog.FolderName;
+        FolderText.Text = _folder;
+        ShowNotice();
+        Save();
+    }
+
+    private void OpenFolder(object sender, RoutedEventArgs e) => Open(_folder, null);
+    private void OpenOriginalFolder(object sender, RoutedEventArgs e) =>
+        Open(((DownloadItem)((Button)sender).DataContext).Request.Folder, null);
+    private void OpenItem(object sender, RoutedEventArgs e)
+    {
+        var item = (DownloadItem)((Button)sender).DataContext;
+        Open(item.Request.Folder, item.Count == 1 ? item.FilePath : null);
+    }
+
+    private void Open(string folder, string? file)
+    {
+        try
+        {
+            if (file == null) Directory.CreateDirectory(folder);
+            else if (!DownloadEngine.IsOutputFile(folder, file))
+            {
+                ShowNotice("找不到原来的 MP4 文件，可能已被移动或重命名。");
+                return;
+            }
+            Process.Start(new ProcessStartInfo(file ?? folder) { UseShellExecute = true });
+            ShowNotice();
+        }
+        catch (Exception e) { ShowNotice("无法打开，请检查目录或默认播放器。" + e.Message); }
+    }
+
+    private void Help(object sender, RoutedEventArgs e) =>
+        MessageBox.Show(this, """
+            粘贴哔哩哔哩链接、BV / av 号或微信视频号分享短链，每行一个。点击“开始下载”或按 Ctrl + Enter。
+
+            视频号优先使用微信公开预览。如果只返回封面，可选择“允许视频号第三方解析”。开启后，新建或重试任务会在需要时把视频号短链发送到 ynvan.com，对方可看到短链和请求 IP。重启后开关自动关闭。
+
+            “当前分 P”保留链接里的 p 参数，未指定时取第一集。“全部分 P”会保存该视频的所有分 P。番剧单集链接只取这一集，整季链接按所选范围处理。
+
+            画质和分 P 设置只用于 B 站，支持续传时会接着下载。视频号按网页可用画质保存为 MP4，停止后再次下载会从头开始。
+
+            保存目录和最近 100 条记录保存在本机。移除或清空记录不会删除视频。请仅下载有权保存的公开内容。
+            """, "使用说明  ·  Bdownload", MessageBoxButton.OK, MessageBoxImage.Information);
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        if (_busy)
+        {
+            e.Cancel = true;
+            if (_exiting || MessageBox.Show(this, "仍有任务在下载，确定停止并退出吗？\n已保存的文件会保留，下次打开可点击“继续”。",
+                "Bdownload", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            _exiting = true;
+            IsEnabled = false;
+            foreach (var item in Items.Where(i => i.State == Stage.Waiting)) item.Stop();
+            _cancellation?.Cancel();
+            if (_busy) return;
+            e.Cancel = false;
+        }
+        Save();
+        base.OnClosing(e);
+    }
+}

@@ -1,0 +1,179 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+
+namespace Bdownload;
+
+internal static class Program
+{
+    [STAThread]
+    public static int Main(string[] args)
+    {
+        int wx = Array.IndexOf(args, "--wechat-online");
+        if (wx >= 0 && (wx + 1 >= args.Length || !BiliLinks.IsWeChat(args[wx + 1])
+            || wx != Array.LastIndexOf(args, "--wechat-online")))
+        {
+            Console.Error.WriteLine("Usage: --wechat-online https://weixin.qq.com/sph/<ID> [destination]");
+            Console.Error.WriteLine("This test allows a third-party resolver to receive the supplied link.");
+            return 2;
+        }
+
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.Startup += async (_, _) =>
+        {
+            try
+            {
+                var tools = Path.GetFullPath("tools");
+                var root = Path.GetFullPath(".check");
+                Directory.CreateDirectory(root);
+                LinkChecks.Run();
+                await EngineChecks.RunAsync(tools, root, args.Contains("--online"));
+                await WeChatChecks.RunAsync(tools, root);
+                Console.WriteLine("Link and engine checks passed.");
+                await TestWindow(Path.Combine(root, "ui"), tools, args.Contains("--ui-online"));
+                if (wx >= 0)
+                {
+                    var destination = wx + 2 < args.Length && !args[wx + 2].StartsWith("--", StringComparison.Ordinal)
+                        ? Path.GetFullPath(args[wx + 2]) : Path.Combine(root, "wechat-online");
+                    await TestWeChatWindow(root, tools, args[wx + 1], destination);
+                }
+                Console.WriteLine("Window and history checks passed.");
+                app.Shutdown(0);
+            }
+            catch (Exception e)
+            {
+                Console.Error.WriteLine(e);
+                app.Shutdown(1);
+            }
+        };
+        return app.Run();
+    }
+
+    private static void Check(bool condition, string message)
+    {
+        if (!condition) throw new Exception(message);
+    }
+
+    private static async Task TestWeChatWindow(string root, string tools, string share, string destination)
+    {
+        var settings = Path.Combine(root, "wechat-window.json");
+        new Preferences(destination, 480, []).Save(settings);
+        var window = new MainWindow(settings, tools) {
+            ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -30000, Top = -30000
+        };
+        window.Show();
+        Check(window.Resolver.IsChecked == false, "Consent must default to off");
+        window.Links.Text = share;
+        Check(window.WeChatOptions.IsVisible && !window.BiliOptions.IsVisible, "Hide Bilibili-only options");
+        window.Resolver.IsChecked = true;
+        await Capture(window, "wechat-share");
+        Click(window.StartButton);
+        Check(window.Items.Count == 1 && window.Items[0].Request.AllowPublicResolver, "Explicit consent missing");
+        using var timer = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        while (window.Items.Any(i => i.IsActive)) await Task.Delay(150, timer.Token);
+        var item = window.Items[0];
+        Console.WriteLine($"{item.Title} | {item.Detail} | {item.FilePath}");
+        await Capture(window, "wechat-result");
+        window.Close();
+        Check(item.Completed && File.Exists(item.FilePath), "Missing WeChat MP4 from UI");
+        var video = await new DownloadEngine(tools).ProbeAsync(item.FilePath!, timer.Token);
+        Console.WriteLine(video);
+        Check(video.HasAudio && video.Duration.TotalSeconds > 1, "Missing test video audio or duration");
+        var restored = Preferences.Read(settings).History.Single();
+        Check(restored.Request.Link == share && !restored.Request.AllowPublicResolver,
+            "Persist share, never persist permission");
+    }
+
+    private static async Task TestWindow(string folder, string tools, bool online)
+    {
+        const string link = "https://www.bilibili.com/video/BV1gE411a7hi";
+        var settings = Path.Combine(folder, "test.json");
+        new Preferences(folder, 480, []).Save(settings);
+        MainWindow OpenWindow()
+        {
+            var win = new MainWindow(settings, tools) {
+                ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual,
+                Left = -30000, Top = -30000
+            };
+            win.Show();
+            return win;
+        }
+        var window = OpenWindow();
+        await Capture(window, "empty");
+        Check(window.Quality.SelectedIndex == 4 && window.Empty.IsVisible, "Default form");
+        window.Links.Text = "https://www.bilibili.com/";
+        Click(window.StartButton);
+        Check(window.Notice.IsVisible && window.Items.Count == 0, "Homepage must be rejected");
+        window.Links.Text = link;
+        Check(!window.Placeholder.IsVisible && !window.Notice.IsVisible, "Input placeholder");
+        var request = new DownloadRequest(link, folder, 480, false);
+        var test = new DownloadItem(request);
+        window.Items.Add(test);
+        test.Start();
+        test.Update(new("测试视频 第一集", "852x480  ·  视频  65.0%  /  1.5 MB  ·  1.2 MB/s", 65));
+        var failed = new DownloadItem(request);
+        failed.Fail("视频或所选格式不可用，请检查链接和分 P 编号。");
+        window.Items.Add(failed);
+        var done = new DownloadItem(request);
+        done.Start();
+        done.Update(new("测试视频 第二集", "已保存  ·  852 × 480  ·  1.6 MB", 100, Path.Combine(folder, "test.mp4")));
+        done.Finish();
+        window.Items.Add(done);
+        window.RefreshQueue();
+        await Capture(window, "queue");
+        var saved = new DownloadItem(test.Snapshot());
+        Check(saved.State == Stage.Stopped && saved.CanRetry, "Unfinished jobs must not start automatically");
+        window.Items.Clear();
+        window.RefreshQueue();
+        if (online)
+        {
+            window.Quality.SelectedIndex = 0;
+            window.Links.Text = link + "\r\nBV1X4411u7bH";
+            Click(window.StartButton);
+            Check(window.Items.Count == 2 && window.Links.Text == "", "Add from UI");
+            using var timer = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+            while (window.Items.Any(i => i.IsActive)) await Task.Delay(150, timer.Token);
+            var item = window.Items[0];
+            foreach (var task in window.Items)
+            {
+                Console.WriteLine($"{task.Title} | {task.Detail} | {task.FilePath}");
+                Check(task.Completed && File.Exists(task.FilePath), "Missing MP4 from UI");
+            }
+            Check(window.Items[1].Detail.Contains("无音轨"), "Silent clip");
+            await Capture(window, "completed");
+            window.Close();
+            window = OpenWindow();
+            Check(window.Items.Count == 2 && window.Items[0].FilePath == item.FilePath, "Restore history");
+            Click(window.ClearHistory);
+            Check(window.Items.Count == 0 && File.Exists(item.FilePath), "Clear history must leave the file intact");
+        }
+        window.Close();
+    }
+
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    private static async Task Capture(MainWindow window, string name)
+    {
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        var content = (Grid)window.Content;
+        content.UpdateLayout();
+        var bounds = VisualTreeHelper.GetDescendantBounds(content);
+        int width = (int)content.ActualWidth + 60, height = (int)content.ActualHeight + 47;
+        var bmp = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        var drawing = new DrawingVisual();
+        using (var dc = drawing.RenderOpen())
+        {
+            dc.DrawRectangle(window.Background, null, new Rect(0, 0, width, height));
+            dc.DrawRectangle(new VisualBrush(content) { Stretch = Stretch.None }, null,
+                new Rect(30 + bounds.X, 21 + bounds.Y, bounds.Width, bounds.Height));
+        }
+        bmp.Render(drawing);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bmp));
+        using var file = File.Create(Path.Combine(".check", name + ".png"));
+        encoder.Save(file);
+    }
+}
