@@ -2,6 +2,8 @@
   <img src="./docs/assets/banner.svg" width="100%" alt="Bdownload · 哔哩哔哩、抖音、小红书、微信视频号下载工具">
 </p>
 
+<h1 align="center">B站视频下载器</h1>
+
 <p align="center">
   <a href="https://github.com/RosyStorm/Bdownload/releases/latest"><img src="https://img.shields.io/github/v/release/RosyStorm/Bdownload?style=flat&amp;logo=github&amp;label=Release&amp;color=2563EB" width="132" alt="最新版本"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4?style=flat" width="154" alt="Windows 10 / 11 x64">
@@ -10,8 +12,9 @@
 </p>
 
 <p align="center">
-  <strong>粘贴分享链接，批量保存为 MP4。</strong><br>
-  四平台混合队列 · 每批最多 100 条 · 本地去水印
+  <strong>粘贴 BV 号或分享链接，批量保存为 MP4。</strong><br>
+  支持哔哩哔哩、抖音、小红书和微信视频号<br>
+  <sub lang="en">Bdownload · Bilibili Video Downloader for Windows</sub>
 </p>
 
 <p align="center">
@@ -20,7 +23,8 @@
 </p>
 
 <p align="center">
-  <a href="#快速开始">快速开始</a> ·
+  <a href="https://rosystorm.github.io/Bdownload/"><b>图文教程 ↗</b></a> ·
+  <a href="#快速开始">安装</a> ·
   <a href="#平台支持">平台</a> ·
   <a href="#去水印">去水印</a> ·
   <a href="#常见问题">FAQ</a> ·
@@ -40,11 +44,15 @@
 - **[安装版 EXE](https://github.com/RosyStorm/Bdownload/releases/download/v1.4.0/Bdownload-Setup-1.4.0-x64.exe)**　推荐日常使用。按向导安装，从开始菜单或桌面快捷方式打开。
 - **[便携版 ZIP](https://github.com/RosyStorm/Bdownload/releases/latest/download/Bdownload-win-x64.zip)**　解压整个压缩包，双击 `Bdownload.exe`，保留旁边的 `tools` 文件夹。
 
-第一次用？复制 `BV1gE411a7hi`，试着保存[这段 13 秒的公开素材](https://www.bilibili.com/video/BV1gE411a7hi/)。
+### 怎么下载B站视频到电脑？
 
-1. **粘贴链接**　按 <kbd>Ctrl</kbd> + <kbd>V</kbd> 粘贴分享文案、网址或 BV 号。多条链接每行一条，程序会自动去重。
-2. **开始下载**　确认保存目录和下载选项，点击「开始下载」或按 <kbd>Ctrl</kbd> + <kbd>Enter</kbd>。下载中还可以继续加入新任务。
-3. **离线播放**　下载完成后点击「播放」，或点击文件夹图标打开保存目录。默认位置是 Windows「视频」文件夹下的 `Bdownload`。
+第一次用可以复制 `BV1gE411a7hi`，跟着[图文教程](https://rosystorm.github.io/Bdownload/#steps)试试[这段 13 秒的公开素材](https://www.bilibili.com/video/BV1gE411a7hi/)。
+
+1. **粘贴链接**　打开 Bdownload，按 <kbd>Ctrl</kbd> + <kbd>V</kbd> 粘贴分享文案、视频网址或 BV 号。
+2. **选择画质和范围**　保留「最高可用」和「当前分 P」即可下载当前集。确认保存目录，点击「开始下载」或按 <kbd>Ctrl</kbd> + <kbd>Enter</kbd>。
+3. **找到 MP4**　完成后点击「播放」或「打开目录」。默认保存在 Windows「视频」文件夹下的 `Bdownload`，断网后也能播放。
+
+**想一次下载多个视频？** 四个平台的链接可以混合粘贴，每行一条，每批最多 100 条，自动去重。下载同一视频的全部分 P 时，只需粘贴一条链接并选「全部分 P」。[对照示例选择下载范围 →](https://rosystorm.github.io/Bdownload/#batch)
 
 <details>
 <summary><b>更新、卸载与文件校验</b></summary>
