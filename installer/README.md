@@ -8,7 +8,7 @@
 .\installer\build-installer.ps1
 ```
 
-安装包从 `Bdownload.exe` 读取版本号，并核对 `src/Bdownload.csproj`。例如 1.3.0 会生成 `Bdownload-Setup-1.3.0-x64.exe`，同时打印 SHA-256。构建脚本不包含代码签名步骤。
+安装包从 `Bdownload.exe` 读取版本号，并核对 `src/Bdownload.csproj`。例如 1.4.0 会生成 `Bdownload-Setup-1.4.0-x64.exe`，同时打印 SHA-256。构建脚本不包含代码签名步骤。
 
 首次运行从 [NSIS 官方发布目录](https://sourceforge.net/projects/nsis/files/NSIS%203/3.13/) 下载 `nsis-3.13.zip` 到 `.check\installer`，每次构建均按 [Chocolatey 公布的 SHA-256](https://community.chocolatey.org/packages/nsis.portable/3.13.0) 核验后解压。可提前将同一压缩包放到该目录以便离线构建。编译器只在项目内运行，许可证见压缩包中的 `COPYING`。安装器使用项目图标、简体中文向导和 LZMA 压缩。
 

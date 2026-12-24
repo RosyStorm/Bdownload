@@ -22,17 +22,19 @@ internal sealed partial class DownloadEngine
             Timeout = TimeSpan.FromSeconds(45),
             MaxResponseContentBufferSize = 2 * 1024 * 1024
         };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Bdownload/1.2");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Bdownload/1.4");
         string id = request.Link.Split('/')[^1];
         string source = "微信视频号";
         try
         {
             progress.Report(new($"微信视频号 · {id}", "正在读取微信公开预览…"));
-            var post = await ReadPreviewAsync(client, id, token);
+            var post = await ReadPreviewAsync(client, id, request.NoWatermark, token);
             string title = string.Join(" · ", new[] { post.Author, post.Caption }.Where(s => s.Length > 0));
             if (title.Length == 0) title = "微信视频号 · " + id;
             var shortTitle = title.Split('#', 2)[0].TrimEnd(' ', '·');
-            var path = Path.Combine(request.Folder, "视频号 " + SafeTitle(shortTitle) + " - " + id + ".mp4");
+            string prefix = request.NoWatermark ? "视频号（播放版） " : "视频号 ";
+            if (request.NoWatermark) title = "【播放版】" + title;
+            var path = Path.Combine(request.Folder, prefix + SafeTitle(shortTitle) + " - " + id + ".mp4");
             if (await ReportExistingAsync(path, title, progress, token)) return;
 
             var url = post.MediaUrl;
@@ -63,7 +65,7 @@ internal sealed partial class DownloadEngine
         }
     }
 
-    private static async Task<ChannelPost> ReadPreviewAsync(HttpClient client, string id, CancellationToken token)
+    private static async Task<ChannelPost> ReadPreviewAsync(HttpClient client, string id, bool preferClean, CancellationToken token)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, PreviewApi)
         {
@@ -87,9 +89,17 @@ internal sealed partial class DownloadEngine
             Field(error, "type").ToString() is not ("" or "0") || feed.ValueKind != JsonValueKind.Object)
             throw new InvalidDataException("微信未提供可访问的作品，请确认分享链接有效，且作品已公开。");
 
-        string video = Value(Field(feed, "h264VideoInfo"), "videoUrl");
-        if (video.Length == 0) video = Value(feed, "videoUrl");
-        if (video.Length == 0) video = Value(Field(feed, "h265VideoInfo"), "videoUrl");
+        // Do not edit expiring media URLs. Prefer a feed's original playback
+        // URL and streams explicitly marked clean over watermarked renditions.
+        var h264 = Field(feed, "h264VideoInfo");
+        var h265 = Field(feed, "h265VideoInfo");
+        var sources = preferClean ? new[] { feed, h264, h265 } : new[] { h264, feed, h265 };
+        if (preferClean)
+            sources = sources.OrderBy(s => Field(s, "hasWatermark").ToString().ToLowerInvariant() switch
+            {
+                "false" or "0" => 0, "true" or "1" => 2, _ => 1
+            }).ToArray();
+        string video = sources.Select(s => Value(s, "videoUrl")).FirstOrDefault(s => s.Length > 0) ?? "";
         if (video.Length == 0 && Field(feed, "picInfo") is { ValueKind: JsonValueKind.Array } pictures &&
             pictures.GetArrayLength() > 0)
             throw new InvalidDataException("这是图文作品，暂不支持下载为 MP4。");

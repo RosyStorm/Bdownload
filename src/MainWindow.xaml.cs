@@ -77,7 +77,7 @@ public partial class MainWindow : Window
         bool hasText = Links.Text.Length > 0;
         Placeholder.Visibility = hasText ? Visibility.Collapsed : Visibility.Visible;
         EmptyInput.Visibility = hasText ? Visibility.Visible : Visibility.Collapsed;
-        bool weChat = false, douyin = false, hasBili = true;
+        bool weChat = false, douyin = false, xhs = false, hasBili = true;
         if (hasText)
         {
             try
@@ -85,7 +85,8 @@ public partial class MainWindow : Window
                 var links = BiliLinks.Parse(Links.Text);
                 weChat = links.Any(BiliLinks.IsWeChat);
                 douyin = links.Any(BiliLinks.IsDouyin);
-                hasBili = links.Any(s => !BiliLinks.IsWeChat(s) && !BiliLinks.IsDouyin(s));
+                xhs = links.Any(BiliLinks.IsXiaohongshu);
+                hasBili = links.Any(s => !BiliLinks.IsWeChat(s) && !BiliLinks.IsDouyin(s) && !BiliLinks.IsXiaohongshu(s));
             }
             catch (FormatException) { } // Incomplete input is validated on submit.
         }
@@ -93,8 +94,8 @@ public partial class MainWindow : Window
         DirectOptions.Visibility = hasBili ? Visibility.Collapsed : Visibility.Visible;
         WeChatOptions.Visibility = weChat ? Visibility.Visible : Visibility.Collapsed;
         DouyinOptions.Visibility = douyin ? Visibility.Visible : Visibility.Collapsed;
-        ResolverPanel.Visibility = douyin && !weChat ? Visibility.Collapsed : Visibility.Visible;
-        DouyinPanel.Visibility = douyin ? Visibility.Visible : Visibility.Collapsed;
+        XiaohongshuOptions.Visibility = xhs ? Visibility.Visible : Visibility.Collapsed;
+        ResolverPanel.Visibility = !hasText || weChat ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void Paste(object sender, RoutedEventArgs e)
@@ -137,11 +138,10 @@ public partial class MainWindow : Window
 
     internal DownloadRequest RequestFor(string link)
     {
-        if (BiliLinks.IsDouyin(link))
-            return new(link, _folder, 0, false, DouyinNoWatermark: DouyinNoWatermark.IsChecked == true);
-        if (BiliLinks.IsWeChat(link))
-            return new(link, _folder, 0, false, AllowPublicResolver: Resolver.IsChecked == true);
-        return new(link, _folder, Qualities[Quality.SelectedIndex], Parts.SelectedIndex == 1);
+        bool weChat = BiliLinks.IsWeChat(link);
+        bool direct = weChat || BiliLinks.IsDouyin(link) || BiliLinks.IsXiaohongshu(link);
+        return new(link, _folder, direct ? 0 : Qualities[Quality.SelectedIndex], !direct && Parts.SelectedIndex == 1,
+            AllowPublicResolver: weChat && Resolver.IsChecked == true, NoWatermark: NoWatermark.IsChecked == true);
     }
 
     private void Enqueue()
@@ -166,7 +166,8 @@ public partial class MainWindow : Window
 
     private bool AlreadyActive(DownloadRequest request) =>
         Items.Any(i => i.IsActive && (i.Request == request ||
-            (i.IsWeChat && i.Request.Link == request.Link && i.Request.Folder == request.Folder)));
+            (i.IsWeChat && i.Request.Link == request.Link && i.Request.Folder == request.Folder &&
+                i.Request.NoWatermark == request.NoWatermark)));
 
     private async void RunQueue()
     {
@@ -271,6 +272,30 @@ public partial class MainWindow : Window
     }
 
     private void OpenFolder(object sender, RoutedEventArgs e) => Open(_folder, null);
+    private void EditLocal(object sender, RoutedEventArgs e) => EditVideo(_folder, null);
+    private void EditItem(object sender, RoutedEventArgs e)
+    {
+        var item = (DownloadItem)((Button)sender).DataContext;
+        EditVideo(item.Request.Folder, item.SingleFile ? item.FilePath : null);
+    }
+
+    private void EditVideo(string folder, string? source)
+    {
+        if (source == null)
+        {
+            var picker = new OpenFileDialog { Title = "选择要去水印的视频", Filter = "MP4 视频|*.mp4", CheckFileExists = true };
+            if (Directory.Exists(folder)) picker.InitialDirectory = folder;
+            if (picker.ShowDialog(this) != true) return;
+            source = picker.FileName;
+        }
+        else if (!DownloadEngine.IsOutputFile(folder, source))
+        {
+            ShowNotice("找不到原来的视频，请点击“本地去水印”重新选择。");
+            return;
+        }
+        ShowNotice();
+        new WatermarkWindow(_engine, source) { Owner = this }.ShowDialog();
+    }
     private void OpenOriginalFolder(object sender, RoutedEventArgs e) =>
         Open(((DownloadItem)((Button)sender).DataContext).Request.Folder, null);
     private void OpenItem(object sender, RoutedEventArgs e)
@@ -297,15 +322,19 @@ public partial class MainWindow : Window
 
     private void Help(object sender, RoutedEventArgs e) =>
         MessageBox.Show(this, """
-            粘贴哔哩哔哩链接、BV / av 号、抖音或微信视频号分享链接，每行一个。点击“开始下载”或按 Ctrl + Enter。
+            粘贴哔哩哔哩链接、BV / av 号、抖音、小红书视频笔记或微信视频号分享链接，每行一个。点击“开始下载”或按 Ctrl + Enter。
 
-            抖音支持视频页、短链和整段分享文案，默认保存分享版。勾选“下载无水印版”后，新加入的抖音任务只下载无平台水印的版本，无法获取时会提示失败。重试时沿用原选择。作者嵌入画面的标识仍会保留。
+            小红书支持 xhslink.com 短链、视频笔记网页和整段分享文案。若分享过期，请重新复制。图文笔记、私密或需登录的内容不支持。
+
+            勾选“优先无水印”后，抖音会请求无水印版，获取不到时会提示失败。其他平台优先选择未标注水印的播放源，仍可能含有内嵌标识。重试沿用原选择。
+
+            点击已完成任务的“去水印”，或从“本地去水印”打开 MP4。在预览中框选固定标识，查看效果后另存副本。选区会应用到整段视频，可能留下模糊痕迹。
 
             视频号优先使用微信公开预览。如果只返回封面，可选择“允许视频号第三方解析”。开启后，新建或重试任务会在需要时把视频号短链发送到 ynvan.com，对方可看到短链和请求 IP。重启后开关自动关闭。
 
             “当前分 P”保留链接里的 p 参数，未指定时取第一集。“全部分 P”会保存该视频的所有分 P。番剧单集链接只取这一集，整季链接按所选范围处理。
 
-            画质和分 P 设置只用于 B 站，支持续传时会接着下载。抖音和微信视频号按分享页画质保存为 MP4，停止后再次下载会从头开始。
+            画质和分 P 设置只用于 B 站，支持续传时会接着下载。其他平台按网页提供的画质保存为 MP4，停止后再次下载会从头开始。
 
             保存目录和最近 100 条记录保存在本机。移除或清空记录不会删除视频。请仅下载有权保存的公开内容。
             """, "使用说明  ·  Bdownload", MessageBoxButton.OK, MessageBoxImage.Information);

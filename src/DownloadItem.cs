@@ -58,6 +58,7 @@ internal sealed class DownloadItem : INotifyPropertyChanged
     public DownloadRequest Request { get; private set; }
     public bool IsWeChat => BiliLinks.IsWeChat(Request.Link);
     public bool IsDouyin => BiliLinks.IsDouyin(Request.Link);
+    public bool IsXiaohongshu => BiliLinks.IsXiaohongshu(Request.Link);
     public string Title { get; private set; }
     public string Detail { get; private set; } = "";
     public string? FilePath { get; private set; }
@@ -81,7 +82,7 @@ internal sealed class DownloadItem : INotifyPropertyChanged
     };
     public double Percent { get; private set; }
     public bool Indeterminate { get; private set; }
-    public string Tooltip => $"{Title}\n{Detail}\n{Request.Link}\n{FilePath ?? Request.Folder}";
+    public string Tooltip => $"{Title}\n{Detail}\n{(IsXiaohongshu ? Request.Link.Split('?')[0] : Request.Link)}\n{FilePath ?? Request.Folder}";
     public string OpenLabel => Count > 1 ? "打开目录" : "播放";
     public event PropertyChangedEventHandler? PropertyChanged;
     private void Changed() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
@@ -89,7 +90,7 @@ internal sealed class DownloadItem : INotifyPropertyChanged
     public DownloadItem(DownloadRequest request)
     {
         Request = request;
-        Title = new Uri(request.Link).PathAndQuery.TrimEnd('/').Split('/')[^1];
+        Title = new Uri(request.Link).AbsolutePath.TrimEnd('/').Split('/')[^1];
         Reset();
     }
 
@@ -116,7 +117,7 @@ internal sealed class DownloadItem : INotifyPropertyChanged
         Count = 0;
         State = Stage.Waiting;
         var quality = Request.Quality == 0 ? "最高可用" : Request.Quality + "P";
-        Detail = IsDouyin ? "抖音  ·  等待下载" : IsWeChat ? "微信视频号  ·  等待下载" :
+        Detail = IsXiaohongshu ? "小红书  ·  等待下载" : IsDouyin ? "抖音  ·  等待下载" : IsWeChat ? "微信视频号  ·  等待下载" :
             quality + (Request.AllParts ? "  ·  全部分 P" : "  ·  当前分 P") + "  ·  等待下载";
         Changed();
     }

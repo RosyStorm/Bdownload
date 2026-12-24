@@ -30,7 +30,7 @@ internal sealed partial class DownloadEngine
             if (response.StatusCode != HttpStatusCode.OK)
                 throw new InvalidDataException("抖音分享页暂时不可用，请确认作品可公开播放。");
 
-            bool clean = request.DouyinNoWatermark;
+            bool clean = request.NoWatermark;
             var post = ParseDouyinPost(await response.Content.ReadAsStringAsync(token), id, clean);
             var title = clean ? "【无水印】" + post.Title : post.Title;
             progress.Report(new(title, "抖音  ·  正在连接视频服务器…"));

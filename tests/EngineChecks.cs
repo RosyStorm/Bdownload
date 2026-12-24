@@ -23,6 +23,9 @@ internal static class EngineChecks
 
         var temp = Path.Combine(folder, ".Bdownload");
         var single = DownloadEngine.Arguments(request, page, tools, temp).ToList();
+        var clean = DownloadEngine.Arguments(request with { NoWatermark = true }, page, tools, temp).ToList();
+        Check(clean[clean.IndexOf("-f") + 1].Contains("watermark") &&
+            clean[clean.IndexOf("-o") + 1] != single[single.IndexOf("-o") + 1], "Prefer unmarked Bilibili formats separately");
         var all = DownloadEngine.Arguments(request with { Quality = 0, AllParts = true }, Sample, tools, temp).ToList();
         Check(single.Contains("--no-playlist") && !single.Contains("--yes-playlist"), "Single part");
         Check(all.Contains("--yes-playlist") && !all.Contains("--playlist-items"), "All parts");

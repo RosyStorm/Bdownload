@@ -38,7 +38,7 @@ internal static class DouyinChecks
         {
             using var mock = new Script(steps);
             var request = new DownloadRequest(steps[0].Url == Short ? Short : Full, Path.Combine(root, test), 0, false,
-                DouyinNoWatermark: clean);
+                NoWatermark: clean);
             try
             {
                 await new DownloadEngine(tools, mock).DownloadAsync(request, mock, token);
@@ -114,7 +114,7 @@ internal static class DouyinChecks
             Directory.EnumerateFiles(request.Folder, "*", SearchOption.AllDirectories).Single() == path,
             "The full link should reuse the short link's file without fetching the media again");
 
-        var cleanRequest = request with { DouyinNoWatermark = true };
+        var cleanRequest = request with { NoWatermark = true };
         using var cleanRun = new Script((Share, Page(url: SharePlay)), (CleanPlay, Redirect(Node)), (Node, Video(sample)));
         await new DownloadEngine(tools, cleanRun).DownloadAsync(cleanRequest, cleanRun, token);
         var cleanPath = cleanRun.Saved?.File;

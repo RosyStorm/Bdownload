@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -13,11 +14,15 @@ internal static class Program
     public static int Main(string[] args)
     {
         int douyin = Array.IndexOf(args, "--douyin-online");
-        bool clean = args.Contains("--douyin-clean");
-        if ((clean && douyin < 0) || (douyin >= 0 && (douyin + 1 >= args.Length ||
-            args[douyin + 1].StartsWith("--", StringComparison.Ordinal))))
+        int xhs = Array.IndexOf(args, "--xhs-online");
+        bool InvalidShareOption(int index, string cleanFlag) => index < 0 ? args.Contains(cleanFlag) :
+            index + 1 >= args.Length || args[index + 1].StartsWith("--", StringComparison.Ordinal);
+        if (InvalidShareOption(douyin, "--douyin-clean") || InvalidShareOption(xhs, "--xhs-clean") ||
+            (args.Contains("--ui-clean") && !args.Contains("--ui-online")))
         {
             Console.Error.WriteLine("Usage: --douyin-online <public Douyin share or video link> [--douyin-clean]");
+            Console.Error.WriteLine("       --xhs-online <public Xiaohongshu share or note link> [--xhs-clean]");
+            Console.Error.WriteLine("       --ui-online [--ui-clean]");
             return 2;
         }
         int wx = Array.IndexOf(args, "--wechat-online");
@@ -41,10 +46,15 @@ internal static class Program
                 await EngineChecks.RunAsync(tools, root, args.Contains("--online"));
                 await WeChatChecks.RunAsync(tools, root);
                 await DouyinChecks.RunAsync(tools, root);
+                await XiaohongshuChecks.RunAsync(tools, root);
+                await WatermarkChecks.RunAsync(tools, root);
+                await EditorChecks.RunAsync(tools, root);
                 Console.WriteLine("Link and engine checks passed.");
-                await TestWindow(Path.Combine(root, "ui"), tools, args.Contains("--ui-online"));
+                await TestWindow(Path.Combine(root, "ui"), tools, args.Contains("--ui-online"), args.Contains("--ui-clean"));
                 if (douyin >= 0)
-                    await TestDouyinWindow(root, tools, args[douyin + 1], clean);
+                    await TestShareWindow(root, tools, args[douyin + 1], args.Contains("--douyin-clean"), xhs: false);
+                if (xhs >= 0)
+                    await TestShareWindow(root, tools, args[xhs + 1], args.Contains("--xhs-clean"), xhs: true);
                 if (wx >= 0)
                 {
                     var destination = wx + 2 < args.Length && !args[wx + 2].StartsWith("--", StringComparison.Ordinal)
@@ -99,11 +109,13 @@ internal static class Program
             "Persist share, never persist permission");
     }
 
-    private static async Task TestDouyinWindow(string root, string tools, string link, bool clean)
+    private static async Task TestShareWindow(string root, string tools, string link, bool clean, bool xhs)
     {
+        string platform = xhs ? "Xiaohongshu" : "Douyin";
+        string screenshot = xhs ? "xhs" : "douyin";
         var canonical = BiliLinks.Parse(link).Single();
-        Check(BiliLinks.IsDouyin(canonical), "Use a Douyin link");
-        var folder = Path.Combine(root, "Douyin");
+        Check(xhs ? BiliLinks.IsXiaohongshu(canonical) : BiliLinks.IsDouyin(canonical), $"Use a {platform} link");
+        var folder = Path.Combine(root, platform);
         var settings = Path.Combine(folder, "window.json");
         new Preferences(folder, 720, []).Save(settings);
         var window = new MainWindow(settings, tools) {
@@ -113,29 +125,32 @@ internal static class Program
         window.Show();
         window.Resolver.IsChecked = true;
         window.Links.Text = link;
-        Check(window.DouyinOptions.IsVisible && !window.BiliOptions.IsVisible && !window.ResolverPanel.IsVisible &&
-            window.DouyinNoWatermark.IsVisible && window.DouyinNoWatermark.IsChecked == false,
-            "Incorrect Douyin controls");
-        window.DouyinNoWatermark.IsChecked = clean;
-        await Capture(window, "douyin-share");
+        Check(window.XiaohongshuOptions.IsVisible == xhs && window.DouyinOptions.IsVisible != xhs &&
+            !window.WeChatOptions.IsVisible && !window.BiliOptions.IsVisible && !window.ResolverPanel.IsVisible &&
+            window.NoWatermark.IsVisible && window.NoWatermark.IsChecked == false, $"Incorrect {platform} controls");
+        window.NoWatermark.IsChecked = clean;
+        // Keep public access parameters out of diagnostic screenshots.
+        if (xhs && link.Contains('?')) window.Links.Text = canonical.Split('?')[0];
+        await Capture(window, screenshot + "-share");
+        window.Links.Text = link;
         Click(window.StartButton);
         var task = window.Items.Single();
-        Check(task.Request.DouyinNoWatermark == clean, "Incorrect Douyin download version");
-        Check(task.IsDouyin && !task.Request.AllowPublicResolver && !task.Request.AllParts && task.Request.Quality == 0,
-            "Do not use Bilibili or WeChat settings for Douyin");
+        Check(task.Request.NoWatermark == clean && task.Request.Link == canonical, $"Incorrect {platform} request");
+        Check(task.IsXiaohongshu == xhs && task.IsDouyin != xhs && !task.Request.AllowPublicResolver &&
+            !task.Request.AllParts && task.Request.Quality == 0, $"Do not use Bilibili or WeChat settings for {platform}");
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
         while (task.IsActive) await Task.Delay(100, timeout.Token);
         Console.WriteLine($"{task.Title} | {task.Detail} | {task.FilePath}");
-        await Capture(window, "douyin-result");
+        await Capture(window, screenshot + "-result");
         window.Close();
-        Check(task.Completed && File.Exists(task.FilePath), "Missing Douyin MP4");
+        Check(task.Completed && File.Exists(task.FilePath), $"Missing {platform} MP4");
         var video = await new DownloadEngine(tools).ProbeAsync(task.FilePath!, timeout.Token);
         Console.WriteLine(video);
         var restored = Preferences.Read(settings).History.Single().Request;
-        Check(restored.Link == canonical && restored.DouyinNoWatermark == clean, "Restore Douyin version and link");
+        Check(restored.Link == canonical && restored.NoWatermark == clean, $"Restore {platform} version and link");
     }
 
-    private static async Task TestWindow(string folder, string tools, bool online)
+    private static async Task TestWindow(string folder, string tools, bool online, bool clean)
     {
         const string link = "https://www.bilibili.com/video/BV1gE411a7hi";
         var settings = Path.Combine(folder, "test.json");
@@ -151,41 +166,59 @@ internal static class Program
         }
         var window = OpenWindow();
         await Capture(window, "empty");
-        Check(window.Quality.SelectedIndex == 4 && window.Empty.IsVisible && !window.DouyinNoWatermark.IsVisible,
-            "Default form");
+        Check(window.Quality.SelectedIndex == 4 && window.Empty.IsVisible && window.ResolverPanel.IsVisible &&
+            window.NoWatermark.IsVisible && window.NoWatermark.IsChecked == false, "Default form");
+        const string note = "https://www.xiaohongshu.com/explore/0123456789abcdef01234567?xsec_token=MockAccess";
+        window.Links.Text = note;
+        Check(window.XiaohongshuOptions.IsVisible && !window.DouyinOptions.IsVisible && !window.BiliOptions.IsVisible &&
+            !window.WeChatOptions.IsVisible && !window.ResolverPanel.IsVisible && window.NoWatermark.IsVisible,
+            "Show only Xiaohongshu controls");
+        var red = new DownloadItem(window.RequestFor(note));
+        Check(red.IsXiaohongshu && !red.Title.Contains("MockAccess") && !red.Tooltip.Contains("MockAccess"),
+            "Keep Xiaohongshu access parameters out of the queue");
         window.Links.Text = "https://v.douyin.com/Mock1/";
         Check(window.DouyinOptions.IsVisible && !window.WeChatOptions.IsVisible && !window.ResolverPanel.IsVisible &&
-            window.DouyinNoWatermark.IsVisible && window.DouyinNoWatermark.IsChecked == false,
-            "Show only Douyin controls");
-        var share = window.RequestFor(window.Links.Text);
-        Check(!share.DouyinNoWatermark, "The original share must remain the default");
-        window.DouyinNoWatermark.IsChecked = true;
+            !window.XiaohongshuOptions.IsVisible && window.NoWatermark.IsVisible, "Show only Douyin controls");
+        window.Links.AppendText("\r\n" + note);
+        Check(window.DouyinOptions.IsVisible && window.XiaohongshuOptions.IsVisible && !window.ResolverPanel.IsVisible,
+            "No resolver for Douyin and Xiaohongshu");
         window.Links.AppendText("\r\nhttps://weixin.qq.com/sph/MockShare1");
-        Check(window.DouyinOptions.IsVisible && window.WeChatOptions.IsVisible && window.ResolverPanel.IsVisible &&
-            window.DouyinNoWatermark.IsVisible,
-            "Show both platforms");
+        Check(window.DouyinOptions.IsVisible && window.XiaohongshuOptions.IsVisible && window.WeChatOptions.IsVisible &&
+            window.ResolverPanel.IsVisible && window.NoWatermark.IsVisible, "Show all direct platforms");
         window.Links.AppendText("\r\n" + link);
-        Check(window.BiliOptions.IsVisible && !window.DirectOptions.IsVisible && window.DouyinNoWatermark.IsVisible,
-            "Keep Bilibili and Douyin options for mixed queues");
+        Check(window.BiliOptions.IsVisible && !window.DirectOptions.IsVisible && window.NoWatermark.IsVisible &&
+            window.ResolverPanel.IsVisible, "Keep Bilibili and WeChat options for mixed queues");
+        var links = BiliLinks.Parse(window.Links.Text);
+        var originals = links.Select(window.RequestFor).ToArray();
+        Check(originals.Length == 4 && originals.All(r => !r.NoWatermark && !r.AllowPublicResolver),
+            "Original videos without third-party resolution must remain the default on all platforms");
+        window.NoWatermark.IsChecked = true;
         window.Resolver.IsChecked = true;
-        var mixed = BiliLinks.Parse(window.Links.Text).Select(window.RequestFor).ToArray();
-        Check(mixed[0] == (share with { DouyinNoWatermark = true }) &&
-            mixed[1].AllowPublicResolver && !mixed[1].DouyinNoWatermark &&
-            mixed[2] == new DownloadRequest(link, folder, 480, false), "Keep mixed queue settings platform-specific");
+        var mixed = links.Select(window.RequestFor).ToArray();
+        Check(mixed.All(r => r.NoWatermark && r.AllowPublicResolver == BiliLinks.IsWeChat(r.Link)) &&
+            mixed.Take(3).All(r => !r.AllParts && r.Quality == 0) &&
+            mixed[3] == new DownloadRequest(link, folder, 480, false, NoWatermark: true),
+            "Apply the watermark option to all platforms and resolver consent only to WeChat");
         window.Resolver.IsChecked = false;
-        window.DouyinNoWatermark.IsChecked = false;
-        new Preferences(folder, 480, [new DownloadItem(mixed[0]).Snapshot()]).Save(settings);
-        var resumed = new DownloadItem(Preferences.Read(settings).History.Single());
-        Check(resumed.CanRetry && resumed.Request == mixed[0] && resumed.Request.DouyinNoWatermark,
-            "A resumed Douyin task must retain the version chosen when enqueued");
-        window.Links.Text = mixed[1].Link;
-        Check(!window.DouyinNoWatermark.IsVisible && window.ResolverPanel.IsVisible, "WeChat-only controls");
+        window.NoWatermark.IsChecked = false;
+        new Preferences(folder, 480, mixed.Select(r => new DownloadItem(r).Snapshot()).ToList()).Save(settings);
+        using (var json = JsonDocument.Parse(File.ReadAllText(settings)))
+            Check(json.RootElement.GetProperty("History")[0].GetProperty("Request").GetProperty("DouyinNoWatermark").GetBoolean(),
+                "Keep the v1.3 watermark setting in saved history");
+        var resumed = Preferences.Read(settings).History.Select(entry => new DownloadItem(entry)).ToArray();
+        Check(resumed.Length == 4 && resumed.All(item => item.CanRetry && item.Request.NoWatermark &&
+            !item.Request.AllowPublicResolver) && resumed[0].IsDouyin && resumed[1].IsXiaohongshu &&
+            resumed[1].Request.Link == note && resumed[2].IsWeChat && resumed[3].Request.Quality == 480,
+            "Retain queued version and platform on resume without persisting resolver consent");
+        window.Links.Text = mixed[2].Link;
+        Check(window.NoWatermark.IsVisible && window.ResolverPanel.IsVisible && window.WeChatOptions.IsVisible &&
+            !window.XiaohongshuOptions.IsVisible, "WeChat-only controls");
         window.Links.Text = "https://www.bilibili.com/";
         Click(window.StartButton);
         Check(window.Notice.IsVisible && window.Items.Count == 0, "Homepage must be rejected");
         window.Links.Text = link;
-        Check(!window.Placeholder.IsVisible && !window.Notice.IsVisible && !window.DouyinNoWatermark.IsVisible,
-            "Bilibili-only controls");
+        Check(!window.Placeholder.IsVisible && !window.Notice.IsVisible && window.NoWatermark.IsVisible &&
+            !window.ResolverPanel.IsVisible, "Bilibili-only controls");
         var request = new DownloadRequest(link, folder, 480, false);
         var test = new DownloadItem(request);
         window.Items.Add(test);
@@ -208,9 +241,11 @@ internal static class Program
         if (online)
         {
             window.Quality.SelectedIndex = 0;
+            window.NoWatermark.IsChecked = clean;
             window.Links.Text = link + "\r\nBV1X4411u7bH";
             Click(window.StartButton);
             Check(window.Items.Count == 2 && window.Links.Text == "", "Add from UI");
+            Check(window.Items.All(i => i.Request.NoWatermark == clean), "Apply the selected Bilibili version");
             using var timer = new CancellationTokenSource(TimeSpan.FromMinutes(2));
             while (window.Items.Any(i => i.IsActive)) await Task.Delay(150, timer.Token);
             var item = window.Items[0];
@@ -223,7 +258,8 @@ internal static class Program
             await Capture(window, "completed");
             window.Close();
             window = OpenWindow();
-            Check(window.Items.Count == 2 && window.Items[0].FilePath == item.FilePath, "Restore history");
+            Check(window.Items.Count == 2 && window.Items[0].FilePath == item.FilePath &&
+                window.Items.All(i => i.Request.NoWatermark == clean), "Restore history");
             Click(window.ClearHistory);
             Check(window.Items.Count == 0 && File.Exists(item.FilePath), "Clear history must leave the file intact");
         }

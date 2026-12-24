@@ -65,6 +65,51 @@ internal static class LinkChecks
         Reject($"{Id}\r\n\r\n未知内容", "第 3 行");
         Reject($"{Id}\nhttps://evil.example", "第 2 行");
         CheckDouyin();
+        CheckXiaohongshu();
+    }
+
+    private static void CheckXiaohongshu()
+    {
+        const string id = "0123456789abcdef01234567";
+        const string note = "https://www.xiaohongshu.com/explore/" + id;
+        const string withAccess = note + "?xsec_token=Mock%2BAb%2Fc%3D%3D&xsec_source=pc_feed";
+        const string shortLink = "https://xhslink.com/o/Mock-X_1";
+        const string douyin = "https://v.douyin.com/MockShort/";
+        Expect(note, note);
+        Expect($"http://xiaohongshu.com/explore/{id.ToUpperInvariant()}/?share_id=discard#top", note);
+        Expect($"https://m.xiaohongshu.com/discovery/item/{id}?xsec_source=pc_feed&amp;xsec_token=Mock+Ab/c==&appuid=discard", withAccess);
+        Expect($"www.xiaohongshu.com/user/profile/0123456789abcdef12345678/{id}?xsec_token=Mock%3D", note + "?xsec_token=Mock%3D");
+        Expect($"https://www.xiaohongshu.com/search_result/{id}?xsec_source=pc_search", note + "?xsec_source=pc_search");
+        Expect($"{withAccess}\n{withAccess}&utm_source=discard", withAccess);
+        Expect("https://xhslink.com/AbC123?from=share", "https://xhslink.com/AbC123");
+        Expect("http://xhslink.com/a/MockCode/ xhslink.com/m/MockCode", "https://xhslink.com/a/MockCode", "https://xhslink.com/m/MockCode");
+        Expect(@"小红书分享HTTPS\://XHSLINK.COM/o/Mock-X_1/?share_id=discard", shortLink);
+        Expect($"分享了一篇小红书笔记，快来看吧！ 🎬 AV1 {shortLink}，复制后打开【小红书】查看笔记！", shortLink);
+        Expect($"【视频标题】\r\n{shortLink}\r\n复制本条信息，打开【小红书】App查看精彩内容！", shortLink);
+        Expect($"{Id} {shortLink} {Share} {douyin}\n{note} {shortLink}", Video + Id, shortLink, Share, douyin, note);
+        if (!BiliLinks.IsXiaohongshu(note) || !BiliLinks.IsXiaohongshu(withAccess) || !BiliLinks.IsXiaohongshu(shortLink) ||
+            BiliLinks.IsXiaohongshu(douyin) || BiliLinks.IsXiaohongshu(note + "?tracking=1") ||
+            BiliLinks.IsXiaohongshu(shortLink + "/x") || BiliLinks.ParseXiaohongshu(shortLink + " " + note) != null)
+            throw new Exception("Unexpected classification of normalized Xiaohongshu links");
+
+        foreach (var value in new[]
+        {
+            "https://www.xiaohongshu.com/", "https://www.xiaohongshu.com/explore/", note[..^1], note + "0",
+            note[..^1] + "z", note + "/more", note + "/../" + id, note + "%2Fextra",
+            $"https://www.xiaohongshu.com/user/profile/{id}", $"https://www.xiaohongshu.com/user/profile/../{id}",
+            $"https://www.xiaohongshu.com.example/explore/{id}", $"https://other.xiaohongshu.com/explore/{id}",
+            $"https://www.xiaohongshu.com:8443/explore/{id}", $"https://bad@www.xiaohongshu.com/explore/{id}",
+            $"https://www.xiaohongshu.com@evil.example/explore/{id}", $"https://evil.example/?url={note}",
+            "https://xhslink.com/", "https://xhslink.com/o/", "https://xhslink.com/other/Abcd",
+            "https://xhslink.com/o/Mock%2FExtra", shortLink + "/extra", "https://xhslink.com/" + new string('a', 65),
+            "https://notxhslink.com/Abcd", @"https\://xhslink.com.example/o/Abcd", @"https://xhslink.com/o/Ab\cd",
+            "https://xhslink.com@evil.example/o/Abcd", "ftp://xhslink.com/o/Abcd",
+            note + "?xsec_token=", note + "?xsec_token=a%0Ab", note + "?xsec_token=x%26other%3Dy",
+            note + "?xsec_token=a&xsec_token=b", note + "?xsec_source=a&xsec_source=b",
+            note + "?xsec_source=%2F", note + "?xsec_token=" + new string('x', 1025),
+            $"{shortLink}，打开小红书 https://evil.example/video", $"{note}\n复制后打开小红书 https://evil.example/video"
+        })
+            Reject(value, "小红书");
     }
 
     private static void CheckDouyin()

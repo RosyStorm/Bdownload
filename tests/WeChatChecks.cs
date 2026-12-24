@@ -73,6 +73,15 @@ internal static class WeChatChecks
         Check(tencent.Complete && local.Saved?.File is { } saved && DownloadEngine.IsOutputFile(direct.Folder, saved),
             "Direct media should work without a public resolver");
 
+        using var preferred = new Replies(() => FeedInfo(new {
+            description = "标题", h264VideoInfo = new { videoUrl = Media + "&wm=1", hasWatermark = true },
+            h265VideoInfo = new { videoUrl = Media, hasWatermark = false }
+        }), media: () => Video(sample));
+        var playback = new Recorder();
+        await new DownloadEngine(tools, preferred).DownloadAsync(direct with { NoWatermark = true }, playback, token);
+        Check(preferred.Complete && playback.Saved?.File is { } secondFile && secondFile != local.Saved!.File &&
+            File.Exists(local.Saved.File) && File.Exists(secondFile), "Prefer clean stream and keep previous version");
+
         var download = new DownloadRequest(Share, Path.Combine(root, "保存"), 0, false, AllowPublicResolver: true);
         var restored = JsonSerializer.Deserialize<DownloadRequest>(JsonSerializer.Serialize(download));
         Check(restored is { AllowPublicResolver: false }, "Resolver consent must not persist across sessions");

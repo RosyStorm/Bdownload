@@ -10,7 +10,8 @@ namespace Bdownload;
 
 internal record DownloadRequest(string Link, string Folder, int Quality, bool AllParts,
     [property: System.Text.Json.Serialization.JsonIgnore] bool AllowPublicResolver = false,
-    bool DouyinNoWatermark = false);
+    // Keep the v1.3 history key so pending Douyin tasks retain their choice.
+    [property: System.Text.Json.Serialization.JsonPropertyName("DouyinNoWatermark")] bool NoWatermark = false);
 internal record Transfer(string Title, string Detail, double? Percent = null, string? File = null);
 internal record VideoInfo(string Resolution, TimeSpan Duration, bool HasAudio, long Size);
 
@@ -54,6 +55,11 @@ internal sealed partial class DownloadEngine(string tools, HttpMessageHandler? h
     internal static IEnumerable<string> Arguments(DownloadRequest request, string url, string tools, string temp)
     {
         string res = request.Quality == 0 ? "res" : $"res:{request.Quality}";
+        // Prefer playback formats with no watermark indication, including
+        // formats without a note. A baked-in mark can be treated in the editor.
+        const string filter = "[format_note!~=?'(?i)(?<!无)水印|(?<!no )watermark']";
+        string formats = request.NoWatermark ? $"bv*{filter}+ba/b{filter}/bv*+ba/b" : "bv*+ba/b";
+        string suffix = request.NoWatermark ? " [播放版]" : "";
         var args = new List<string> {
             "--ignore-config", "--no-plugin-dirs", "--no-cache-dir", "--encoding", "utf-8",
             "--ffmpeg-location", tools, "--socket-timeout", "20", "--retries", "3",
@@ -65,10 +71,10 @@ internal sealed partial class DownloadEngine(string tools, HttpMessageHandler? h
             "--progress-template", "download:" + ProgressTag +
                 "%(info.vcodec)s|%(progress.downloaded_bytes)s|%(progress.total_bytes,progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s|%(progress.status)s",
             "--progress-template", "postprocess:BD_PROCESS %(progress.status)s",
-            "-f", "bv*+ba/b", "-S", res + ",vcodec:h264,acodec:aac",
+            "-f", formats, "-S", res + ",vcodec:h264,acodec:aac",
             "--merge-output-format", "mp4", "--remux-video", "mp4",
             "--paths", "home:" + request.Folder, "--paths", "temp:" + temp,
-            "-o", "%(title).60s [%(id)s] [%(resolution)s].%(ext)s"
+            "-o", "%(title).60s [%(id)s] [%(resolution)s]" + suffix + ".%(ext)s"
         };
         if (request.AllParts) args.Add("--yes-playlist");
         else args.AddRange(["--no-playlist", "--playlist-items", "1"]);
@@ -80,9 +86,15 @@ internal sealed partial class DownloadEngine(string tools, HttpMessageHandler? h
     {
         token.ThrowIfCancellationRequested();
         bool weChat = BiliLinks.IsWeChat(request.Link), douyin = BiliLinks.IsDouyin(request.Link);
-        foreach (var name in weChat || douyin ? new[] { "ffprobe" } : new[] { "yt-dlp", "ffmpeg", "ffprobe" })
+        bool xhs = BiliLinks.IsXiaohongshu(request.Link);
+        foreach (var name in weChat || douyin || xhs ? new[] { "ffprobe" } : new[] { "yt-dlp", "ffmpeg", "ffprobe" })
             if (!File.Exists(Path.Combine(tools, name + ".exe")))
                 throw new FileNotFoundException($"缺少 tools\\{name}.exe，请将完整的 tools 文件夹放在程序旁。");
+        if (xhs)
+        {
+            await DownloadXiaohongshuAsync(request, progress, token, httpHandler);
+            return;
+        }
         if (weChat)
         {
             await DownloadWeChatAsync(request, progress, token, httpHandler);
@@ -110,6 +122,7 @@ internal sealed partial class DownloadEngine(string tools, HttpMessageHandler? h
                     var data = doc.RootElement;
                     string Get(string key) => data.TryGetProperty(key, out var value) ? value.ToString() : "";
                     title = Get("title").ReplaceLineEndings(" ");
+                    if (request.NoWatermark) title = "【播放版】" + title;
                     resolution = Get("resolution");
                     expectAudio = Get("acodec") is not ("" or "none" or "unknown");
                     duration = Number(Get("duration"));
