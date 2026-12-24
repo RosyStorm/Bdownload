@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-labelledby="title desc">
+  <title id="title">Bdownload</title>
+  <desc id="desc">哔哩哔哩、抖音、小红书、微信视频号。播放窗口中的雪山和湖泊，旁边是保存到本机的蓝色文件夹。</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2=".35">
+      <stop stop-color="#081530"/><stop offset=".5" stop-color="#102655"/><stop offset="1" stop-color="#162e6d"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#417aff" stop-opacity=".8"/><stop offset="1" stop-color="#3c74ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="icon" x1=".15" y1="0" x2=".85" y2="1">
+      <stop stop-color="#20c7ff"/><stop offset="1" stop-color="#2752f0"/>
+    </linearGradient>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#4660e2"/><stop offset=".4" stop-color="#da93f4"/><stop offset=".78" stop-color="#ffbea3"/><stop offset="1" stop-color="#ffe7be"/>
+    </linearGradient>
+    <linearGradient id="lake" x2="0" y2="1">
+      <stop stop-color="#8fcaff"/><stop offset=".45" stop-color="#5079ea"/><stop offset="1" stop-color="#202d8c"/>
+    </linearGradient>
+    <linearGradient id="ridge" x2=".16" y2="1">
+      <stop stop-color="#807ee6"/><stop offset="1" stop-color="#3b46a9"/>
+    </linearGradient>
+    <linearGradient id="folder" x1=".15" y1="0" x2=".55" y2="1">
+      <stop stop-color="#39c8ff"/><stop offset=".35" stop-color="#2286ff"/><stop offset="1" stop-color="#1550f4"/>
+    </linearGradient>
+    <linearGradient id="line" x2=".95" y2="0">
+      <stop stop-color="#5eaeff" stop-opacity="0"/><stop offset=".5" stop-color="#63e0ff"/><stop offset="1" stop-color="#7b8fff" stop-opacity=".2"/>
+    </linearGradient>
+    <pattern id="dots" width="21" height="21" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="1.15" fill="#86baff" opacity=".28"/>
+    </pattern>
+    <clipPath id="bounds"><rect width="1200" height="320" rx="25"/></clipPath>
+    <clipPath id="picture"><rect width="318" height="184" rx="15"/></clipPath>
+    <path id="spark" d="M0-11 Q1-1 10 0 Q1 1 0 11 Q-1 1-10 0 Q-1-1 0-11Z"/>
+  </defs>
+  <g clip-path="url(#bounds)">
+    <rect width="1200" height="320" fill="url(#bg)"/>
+    <ellipse cx="931" cy="174" rx="425" ry="294" fill="url(#light)"/>
+    <ellipse cx="74" cy="385" rx="408" ry="181" fill="url(#light)" opacity=".22"/>
+    <path d="M582 0H1200V320H513L634 210Z" fill="url(#dots)" opacity=".62"/>
+    <g fill="none" stroke="url(#line)">
+      <path d="M340 361 Q592 329 743 153 T1182-40" opacity=".32"/>
+      <path d="M361 366 Q592 344 743 168 T1190-33" opacity=".2"/>
+      <path d="M416 354 C752 314 932 314 1235 55" opacity=".32"/>
+      <ellipse cx="930" cy="174" rx="337" ry="87" transform="rotate(-16 930 174)" stroke-width="1.7" opacity=".72"/>
+    </g>
+    <g fill="#a4eaff">
+      <use href="#spark" transform="translate(678 112) scale(.9)"/>
+      <use href="#spark" transform="translate(1115 60) scale(1.1)"/>
+      <use href="#spark" transform="translate(1174 202) scale(.54)"/>
+      <circle cx="733" cy="58" r="3"/><circle cx="654" cy="194" r="2"/>
+      <circle cx="1112" cy="135" r="2.8"/><circle cx="1162" cy="89" r="1.5"/>
+    </g>
+    <g transform="translate(72 90)">
+      <rect width="86" height="86" rx="23" fill="url(#icon)"/>
+      <path d="M43 19V51M28 38L43 53 58 38M20 54V59Q20 67 28 67H58Q66 67 66 59V54"
+            fill="none" stroke="#fff" stroke-width="6.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="111" y="70" fill="#fff" font-size="82" letter-spacing="-2.7" font-weight="750"
+            font-family="Segoe UI,Inter,Arial,sans-serif">Bdownload</text>
+    </g>
+    <g transform="translate(75 223)" font-family="Microsoft YaHei UI,PingFang SC,Noto Sans CJK SC,sans-serif" font-size="24" font-weight="500" fill="#dbeaff">
+      <circle cx="4" cy="-8" r="5" fill="#ff8db7"/><text x="20">哔哩哔哩</text>
+      <circle cx="152" cy="-8" r="5" fill="#6ae9ff"/><text x="168">抖音</text>
+      <circle cx="252" cy="-8" r="5" fill="#ff676f"/><text x="268">小红书</text>
+      <circle cx="376" cy="-8" r="5" fill="#54e2a0"/><text x="392">微信视频号</text>
+    </g>
+    <!-- A stack of video frames and a saved file. -->
+    <g transform="translate(717 68)">
+      <rect x="32" y="-6" width="313" height="182" rx="22" transform="rotate(10 180 85)" fill="#112c6d" stroke="#6f95fc" stroke-width="2"/>
+      <rect x="15" y="-9" width="313" height="182" rx="22" transform="rotate(3 180 85)" fill="#2956ba" stroke="#98bdff" stroke-width="2"/>
+    </g>
+    <g transform="translate(703 73) rotate(-7 159 92)">
+      <rect x="-7" y="4" width="332" height="199" rx="24" fill="#061b50" opacity=".45"/>
+      <rect x="-7" y="-7" width="332" height="198" rx="22" fill="#c2ddff" stroke="#edf7ff" stroke-width="2"/>
+      <g clip-path="url(#picture)">
+        <path fill="url(#sky)" d="M0 0H318V118H0Z"/>
+        <circle cx="212" cy="70" r="32" fill="#fff2bd" opacity=".26"/>
+        <circle cx="212" cy="70" r="25" fill="#fff6cd"/>
+        <path d="M0 95L48 70 71 88 140 48 186 92 221 86 249 64 285 79 318 50V124H0Z" fill="#bb80ca"/>
+        <path d="M0 93L27 75 43 77 96 24 146 78 171 66 212 99 254 74 279 79 318 42V122H0Z" fill="url(#ridge)"/>
+        <path d="M44 76L96 24 147 79 120 62 114 68 96 44 83 65 85 48 64 71 67 62Z" fill="#fff2fd"/>
+        <path d="M95 25L64 89 81 81 94 89 118 83 103 64Z" fill="#b6adff" opacity=".65"/>
+        <path d="M0 76L26 88 68 96 109 111H0ZM318 62L284 82 255 86 223 100 192 109H318Z" fill="#30419d"/>
+        <path d="M0 109H318V184H0Z" fill="url(#lake)"/>
+        <path d="M190 110H229L215 114H240L201 119 218 122 181 128 198 122 178 121 211 114 185 113Z" fill="#ffc8b1" opacity=".87"/>
+        <path d="M0 94L34 105 73 111 81 118 110 128 45 135 0 150ZM318 88L291 99 265 110 238 122 218 126 266 134 318 135Z" fill="#182f79"/>
+        <path d="M0 121L56 137 92 146 128 158 181 173 214 184H0Z" fill="#101e54"/>
+        <g fill="none" stroke="#c9edff" stroke-width="1.6" stroke-linecap="round" opacity=".58">
+          <path d="M106 119H132M86 131H139M155 136H218M121 144H185M218 142H242"/>
+        </g>
+        <circle cx="159" cy="87" r="32" fill="#0c1c50" fill-opacity=".56" stroke="#fff" stroke-width="2.5"/>
+        <path d="M151 72Q149 71 149 75V99Q149 103 153 101L174 89Q177 87 174 85Z" fill="white"/>
+        <path d="M20 166H297" stroke="#c9d9ff" stroke-opacity=".55" stroke-width="5" stroke-linecap="round"/>
+        <path d="M20 166H127" stroke="#63e2ff" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="127" cy="166" r="5.5" fill="#fff"/>
+      </g>
+    </g>
+    <g transform="translate(944 159) rotate(7 84 62)">
+      <path d="M1 107V16Q1 1 16 1H56L79 20H152Q168 20 168 36V108Q168 123 153 123H18Q1 123 1 107Z"
+            fill="#2354d6" stroke="#86b5ff" stroke-width="2.5"/>
+      <rect x="13" y="26" width="142" height="70" rx="7" fill="#e3f4ff"/>
+      <path d="M2 105L-5 52Q-7 39 7 39H163Q176 39 174 52L167 108Q165 124 150 124H19Q4 124 2 105Z"
+            fill="url(#folder)" stroke="#93e4ff" stroke-width="2.5"/>
+      <path d="M85 58V99M67 82L85 100 103 82" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    </g>
+    <g transform="translate(1108 264)">
+      <circle r="27" fill="#08265b" opacity=".4"/><circle r="23" fill="#27dfaa" stroke="#e0fff4" stroke-width="3"/>
+      <path d="M-10 0L-3 7 11-7" fill="none" stroke="#092b52" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+</svg>

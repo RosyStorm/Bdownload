@@ -1,100 +1,152 @@
-# Bdownload · 哔哩哔哩、抖音、小红书与微信视频号下载
+<p align="center">
+  <img src="./docs/assets/banner.svg" width="100%" alt="Bdownload · 哔哩哔哩、抖音、小红书、微信视频号下载工具">
+</p>
 
-[下载 Windows x64 安装版](https://github.com/RosyStorm/Bdownload/releases/download/v1.4.0/Bdownload-Setup-1.4.0-x64.exe) · [下载免安装便携包](https://github.com/RosyStorm/Bdownload/releases/latest/download/Bdownload-win-x64.zip) · [查看版本与校验值](https://github.com/RosyStorm/Bdownload/releases/latest)
+<p align="center">
+  <a href="https://github.com/RosyStorm/Bdownload/releases/latest"><img src="https://img.shields.io/github/v/release/RosyStorm/Bdownload?style=flat&amp;logo=github&amp;label=Release&amp;color=2563EB" width="132" alt="最新版本"></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4?style=flat" width="154" alt="Windows 10 / 11 x64">
+  <img src="https://img.shields.io/badge/.NET-8.0-6546CC?logo=dotnet&amp;logoColor=white" width="91" alt=".NET 8">
+  <a href="https://github.com/RosyStorm/Bdownload/releases"><img src="https://img.shields.io/github/downloads/RosyStorm/Bdownload/total?style=flat&amp;label=Downloads&amp;color=079675" width="108" alt="GitHub 累计下载次数"></a>
+</p>
 
-适用于 Windows 10 / 11 x64。下载好的 MP4 可以离线播放、复制到其他硬盘或自行备份。程序不会定期清理视频。
+<p align="center">
+  <strong>粘贴分享链接，批量保存为 MP4。</strong><br>
+  四平台混合队列 · 每批最多 100 条 · 本地去水印
+</p>
 
-## 安装与启动
+<p align="center">
+  <a href="https://github.com/RosyStorm/Bdownload/releases/download/v1.4.0/Bdownload-Setup-1.4.0-x64.exe"><img src="./docs/assets/setup.svg" width="160" alt="下载 Windows x64 安装版 EXE"></a>&nbsp;
+  <a href="https://github.com/RosyStorm/Bdownload/releases/latest/download/Bdownload-win-x64.zip"><img src="./docs/assets/portable.svg" width="160" alt="下载免安装便携版 ZIP"></a>
+</p>
 
-- **安装版**适合日常使用。运行 `Bdownload-Setup-1.4.0-x64.exe`，按向导操作。程序安装到当前用户的 `%LOCALAPPDATA%\Programs\Bdownload`，可从开始菜单启动，也可选择创建桌面快捷方式。更新前先退出程序。可通过 Windows“已安装的应用”卸载，卸载会保留已下载的视频和个人设置。
-- **便携版**解压后双击 `Bdownload.exe`，保留旁边的 `tools` 文件夹。两个版本都已包含运行环境和下载组件，共用当前用户的下载记录和设置。
-- 本版本没有代码签名。可用 PowerShell 的 `Get-FileHash` 核对下载文件的 SHA-256 与发布页是否一致。
+<p align="center">
+  <a href="#快速开始">快速开始</a> ·
+  <a href="#平台支持">平台</a> ·
+  <a href="#去水印">去水印</a> ·
+  <a href="#常见问题">FAQ</a> ·
+  <a href="#赞助主包">💗 赞助</a>
+</p>
 
-## 保存视频
+<p align="center">
+  <a href="./docs/assets/queue.png"><img width="49%" src="./docs/assets/queue.png" alt="下载队列演示，显示下载进度、排队任务和已保存的视频"></a>
+  <a href="./docs/assets/watermark.png"><img width="49%" src="./docs/assets/watermark.png" alt="本地去水印演示，框选画面右下角的 DEMO 标识"></a><br>
+  <sub>下载队列与本地去水印演示 · 点击图片查看大图</sub>
+</p>
 
-1. 在抖音、小红书或微信视频号的分享菜单中选择“复制链接”，或复制[哔哩哔哩](https://www.bilibili.com/)视频播放页链接、分享短链或 BV 号。
-2. 点击“粘贴链接”或按 Ctrl + V。可以混合粘贴四个平台的链接，每行一个，每批最多 100 个不同链接。
-3. 确认保存位置。只有微信视频号任务可选用第三方解析。点击“开始下载”或按 Ctrl + Enter。
-4. 下载完成后，点击“播放”或文件夹图标。默认目录是当前 Windows 用户的“视频”文件夹下的 `Bdownload`。
+## 快速开始
 
-首次使用可用[这段约 13 秒的公开素材](https://www.bilibili.com/video/BV1gE411a7hi/)试一下。
+两个版本都适用于 **Windows 10 / 11 x64**，已包含运行环境和下载组件。
 
-## 小红书
+- **[安装版 EXE](https://github.com/RosyStorm/Bdownload/releases/download/v1.4.0/Bdownload-Setup-1.4.0-x64.exe)**　推荐日常使用。按向导安装，从开始菜单或桌面快捷方式打开。
+- **[便携版 ZIP](https://github.com/RosyStorm/Bdownload/releases/latest/download/Bdownload-win-x64.zip)**　解压整个压缩包，双击 `Bdownload.exe`，保留旁边的 `tools` 文件夹。
 
-支持 xhslink.com 短链、小红书视频笔记网页（explore、discovery/item 等）和包含短链的分享文案。建议直接粘贴“复制链接”得到的完整文字。程序会校验笔记编号，读取笔记公开提供的视频和备用地址，下载后检查 MP4 格式、视频轨道和时长。
+第一次用？复制 `BV1gE411a7hi`，试着保存[这段 13 秒的公开素材](https://www.bilibili.com/video/BV1gE411a7hi/)。
 
-- 仅支持公开允许下载的视频笔记，不支持图文、私密、需要登录或验证的笔记。链接过期时请重新分享。
-- 小红书的完整网页链接可能包含访问参数，程序会在本机历史记录中保留重试所需的参数。请勿公开完整链接或设置文件。分享参数不会发送给视频号解析服务。
+1. **粘贴链接**　按 <kbd>Ctrl</kbd> + <kbd>V</kbd> 粘贴分享文案、网址或 BV 号。多条链接每行一条，程序会自动去重。
+2. **开始下载**　确认保存目录和下载选项，点击「开始下载」或按 <kbd>Ctrl</kbd> + <kbd>Enter</kbd>。下载中还可以继续加入新任务。
+3. **离线播放**　下载完成后点击「播放」，或点击文件夹图标打开保存目录。默认位置是 Windows「视频」文件夹下的 `Bdownload`。
 
-## 无水印下载与本地处理
+<details>
+<summary><b>更新、卸载与文件校验</b></summary>
 
-**优先无水印**默认关闭，勾选后对新加入的四个平台任务生效。重试时保留任务原来的选择。普通版和优先无水印版分别命名，已有文件会保留。仅处理本人作品或已获授权的内容。
+更新前先退出旧版。安装版默认装在 `%LOCALAPPDATA%\Programs\Bdownload`，可从 Windows「已安装的应用」卸载。安装版和便携版共用当前用户的设置和下载记录。卸载不会删除已下载的视频和个人设置。
 
-| 平台 | 勾选后的下载方式 |
-| --- | --- |
-| 抖音 | 请求无平台水印的公开播放版。取不到时提示失败，可取消勾选后重新添加。 |
-| 小红书 | 优先选择笔记公开的原片或未标注水印的播放源。 |
-| 哔哩哔哩 | 优先选择格式说明未标注水印的网页播放流，保留画质和分 P 设置。 |
-| 微信视频号 | 优先选择公开预览中标记为无水印的地址，其次选择播放地址。第三方解析仍需单独勾选。 |
+程序和安装包尚未签名。在下载目录打开 PowerShell，运行下方命令，将输出值与[发行页的 SHA-256](https://github.com/RosyStorm/Bdownload/releases/latest) 核对。
 
-标为“播放版”的文件可能仍有内嵌标识。程序不会自动识别画面内容。四个平台都能用 **框选去水印** 处理固定标识。
+```powershell
+Get-FileHash .\Bdownload-Setup-1.4.0-x64.exe -Algorithm SHA256
+# 如果下载的是便携版，请改用下面这条命令
+Get-FileHash .\Bdownload-win-x64.zip -Algorithm SHA256
+```
 
-1. 点击已完成任务右侧的“去水印”，或点击窗口上方“本地去水印”选择本机 MP4。多分 P 任务请在目录中选择要处理的一集。
-2. 拖动时间轴，框选一个或多个固定标识。可撤销、清空，最多选 16 处。点击“预览效果”检查不同时间点，再点击“返回框选”调整。
-3. 点击“导出副本”。程序在本机按选区周边画面填补，重新编码视频并复制音轨。副本文件名带“去水印”，保存在原目录，可取消导出。原文件保留。
+</details>
 
-选区应用于整段视频，复杂背景上可能出现模糊。此功能不跟踪移动标识，无法恢复被完全遮住的原始细节。视频不会上传给第三方处理。
+## 平台支持
 
-## 抖音
+| 平台 | 可以粘贴 | 勾选「优先无水印」后 |
+| --- | --- | --- |
+| **B 站** | BV / av 号、短链、视频页、公开番剧页 | 优先选择未标注水印的播放流，保留画质和分 P 设置 |
+| **抖音** | 分享文案、短链、视频页 | 请求无平台水印的播放版。若不可用，可取消勾选后重新添加 |
+| **小红书** | 分享文案、短链、视频笔记页 | 优先选择公开的原片或未标注水印的播放源 |
+| **视频号** | 微信分享短链、公开预览页 | 优先使用标记为无水印的地址，其次使用播放地址 |
 
-支持 `https://www.douyin.com/video/…` 视频页、`https://v.douyin.com/…/` 短链、移动分享页和带 `modal_id` 的网页链接。可以直接粘贴整段分享文案，包含 `https\://` 的链接也能识别，无需删除末尾的口令或日期。
+> [!NOTE]
+> 仅下载和处理本人作品或已获授权的公开内容。可用画质取决于平台。图文笔记、直播、私密视频及需要登录、验证或付费的内容不在支持范围内。
 
-- **默认保存分享版**，保留平台水印。粘贴抖音链接后，可勾选 **优先无水印**，再点击“开始下载”。该选择适用于新加入的任务，重试时沿用原任务的选择。
-- **无水印版**使用抖音公开播放的视频，保留原有画幅和声音，无需裁切、模糊或重新编码。作者嵌入画面的标识和字幕会保留。仅用于自己的作品或已获授权的视频。
-- 无水印版文件名以“抖音（无水印）”开头，可和普通分享版同时保留。获取不到该版本时，程序会提示失败。要改为下载分享版，请取消勾选后重新添加链接。
-- 程序直接读取抖音公开分享页，不读取浏览器 Cookie，也不会把抖音链接发送给视频号解析服务。
-- 每个视频保存为单个 MP4 文件，文件名含作者、标题和作品编号。程序检查文件格式、视频轨道和时长，验证通过后才写入最终文件。停止后会清理临时文件，再次下载从头开始。
-- 仅支持公开可下载的单条视频。图集、直播、需登录或受限的作品不支持。若短链失效，请复制完整播放页链接。更新后可直接在原来的失败任务上点击“重试”。
+<details>
+<summary><b>B 站画质、分 P 与断点续传</b></summary>
 
-## 微信视频号
+- 支持 `b23.tv` 和 `bili2233.cn` 分享短链。短链失效时，请重新复制播放页网址。
+- 画质默认选「最高可用」。指定画质不可用时，优先选择不高于目标的版本。视频和音频可能分开下载，程序会自动合并并检查 MP4。
+- 「当前分 P」保留链接里的 `?p=2` 等参数，未指定时取第一集。「全部分 P」保存该视频的所有分 P。番剧单集链接只取对应集，整季链接按所选范围处理。
+- 点击「继续」时会尝试复用下载目录中 `.Bdownload` 的临时文件。能否续传取决于视频源。其余三个平台停止后会清理临时文件，下次从头下载。
 
-支持 `https://weixin.qq.com/sph/…` 分享短链和 `https://channels.weixin.qq.com/finder-preview/pages/sph?id=…` 预览链接。程序会去掉跟踪参数，同一作品的两种链接在同一批次只处理一次。
+</details>
 
-默认仅请求微信公开预览。部分作品只提供标题和封面，遇到这种情况可以勾选 **允许视频号第三方解析**，然后点击任务旁的“重试”。
+<details>
+<summary><b>抖音和小红书的分享文案怎么粘贴？</b></summary>
 
-- 开启后，新建或重试的视频号任务在微信未返回视频地址时，会向[求原图的公开解析服务](https://ynvan.com/wechat-channels)提交规范化的视频号短链。服务方可见该链接和请求 IP。程序不会向该服务发送账号信息、浏览器 Cookie、本地文件、其他粘贴文字、抖音、小红书或 B 站链接。
-- 关闭开关也会取消尚在排队的任务使用第三方解析的许可。已发出的请求无法撤回。重新打开程序后开关默认关闭。
-- 程序核对微信预览的作者、文案和作品链接后，直接从腾讯视频服务器下载 MP4。下载前后的地址只在本次任务中使用，历史记录中保留分享短链。只有封面、信息不匹配或文件检查失败时不会把任务标为已完成。
-- 视频号按网页提供的画质保存。文件名包含作品标识，重复下载会保留已有的同名文件。点击“停止”会清理未完成的临时文件，下次从头下载。直播、图集、私密及付费内容不在支持范围内。第三方服务不可用或限流时可稍后重试。
+在 App 的分享菜单选择「复制链接」，直接粘贴整段文字即可。
 
-## 哔哩哔哩
+- **抖音**支持 `v.douyin.com` 短链、移动分享页、带 `modal_id` 的网页和 `https\://` 转义形式，无需删除口令或日期。默认保存带平台水印的分享版。
+- **小红书**支持 `xhslink.com` 短链和 `explore`、`discovery/item` 等视频笔记页。分享参数可能有时效，遇到失效提示时请重新复制完整文案。
 
-- 支持常见的视频页链接、BV 号、av 号、b23.tv 和 bili2233.cn 分享短链，以及公开可访问的番剧播放页。短链需能跳转到受支持的播放页。
-- 默认选择“最高可用”。指定的画质不可用时，程序会优先选择不高于目标的可用画质。完成后可以看到实际分辨率和文件大小。
-- “当前分 P”保留链接指定的分 P，如 `?p=2`。没有指定时取第一集。“全部分 P”会忽略普通视频的分 P 参数，按顺序保存各集。番剧单集链接仅对应该集，整季链接可以选择第一集或整季。
-- 视频和音频可能分别显示进度。程序会自动合并为 MP4，再检查视频轨道、时长及原视频已知的音频轨道。原片无声时将显示“无音轨”。
-- 文件名包含标题、视频标识和实际分辨率。已有同名文件会保留。同名文件若已损坏，请先移走它或更换目录，再重新提交链接。
-- 点击“停止”后可以继续。程序会尝试复用保存目录中 `.Bdownload` 下的临时文件，实际续传能力取决于视频源。确认不再需要续传时，可在关闭程序后自行清理该临时目录。
+程序不读取浏览器 Cookie。小红书长链接可能含访问参数，本机历史记录会保留重试需要的参数。反馈问题时请遮住链接中的参数、个人路径和账号信息。
 
-## 保存位置与记录
+</details>
 
-- 队列按顺序处理。更改保存目录仅影响新提交的任务。移除或清空记录只改变列表，不会删除 MP4。
-- 保存位置、画质和最近 100 条已结束的任务记录存放在 `%LOCALAPPDATA%\Bdownload\settings.json`。重启时未完成的任务将显示为已停止，点击“继续”即可。程序不会在后台自动启动或读取浏览器登录信息。
+<details>
+<summary><b>微信视频号只显示封面怎么办？第三方解析会发送什么？</b></summary>
 
-## 遇到问题时
+支持 `weixin.qq.com/sph/…` 短链和 `channels.weixin.qq.com` 分享预览页。默认仅请求微信公开预览。如果预览没有视频地址，可在确认同意后勾选「允许视频号第三方解析」，再点击「重试」。
 
-- 只粘贴首页、个人空间或专栏网址无法定位具体视频，请复制视频播放页链接。短链解析失败时，也可以改用完整播放页地址。
-- 仅下载自己有权保存的公开内容。需要登录、会员或付费的资源及受保护内容可能无法下载，画质以站点实际开放的版本为准。
-- 站点拒绝访问或网络超时时，先确认当前网络能播放该视频，稍后重试。若多个公开视频持续解析失败，可关闭程序后从 [yt-dlp 的官方发布页](https://github.com/yt-dlp/yt-dlp/releases) 获取新的 Windows x64 版本并替换 `tools\yt-dlp.exe`。
-- 重要视频请另外备份，避免因磁盘损坏或误删而丢失。
+- 程序会向 [ynvan.com](https://ynvan.com/wechat-channels) 发送规范化的视频号短链，服务方可见该链接和请求 IP。不会发送账号信息、浏览器 Cookie、本地文件、其他分享文字或其他平台链接。
+- 程序核对作品链接、作者和文案后，从腾讯视频服务器保存 MP4。信息不匹配或只返回封面时会停止下载。
+- 该选项与「优先无水印」相互独立。关闭后，排队中的任务也会停止使用第三方解析。已经发出的请求无法撤回。重启程序后该选项默认关闭。
 
-## 组件与开发
+</details>
 
-程序通过独立进程使用 [yt-dlp](https://github.com/yt-dlp/yt-dlp) 和 [FFmpeg / FFprobe](https://ffmpeg.org/)。随附的版本、来源、校验值和许可见 `tools\licenses`。
+## 去水印
 
-### 从源码构建
+**下载前**，勾选「优先无水印」。这个选项默认关闭，对新加入的任务生效，重试会沿用原选择。两种版本分别命名，原文件不会被覆盖。标为「播放版」的视频仍可能有内嵌标识。
 
-已下载便携包的用户可以直接运行。源码仓库单独保存程序、测试和许可文件。开发时请在 Windows x64 上安装 .NET 8 SDK 或兼容的新版本 SDK，在项目根目录使用 PowerShell 7 执行以下命令。
+**下载后**，如果画面上还有固定标识，可以用本地工具处理。四个平台下载的文件和已有的本机 MP4 都能打开。
+
+1. 点击已完成任务右侧的「去水印」，或在主窗口点击「本地去水印」选择文件。多分 P 视频请先选择要处理的一集。
+2. 拖动时间轴，在画面上框选标识，最多可选 **16 处**。点击「预览效果」检查不同时间点，点「返回框选」可继续调整。
+3. 点击「导出副本」。程序会在原目录生成文件名带「去水印」的 MP4，保留原片，导出过程可以取消。
+
+> [!TIP]
+> 框选时尽量贴近标识边缘，避开字幕。选区作用于整段视频，无法跟踪移动标识。工具在本机用周围画面填补选区，重新编码视频并复制音轨。复杂背景可能留下模糊痕迹，视频不会上传。
+
+## 常见问题
+
+<details>
+<summary><b>链接无法识别，或下载时提示暂不可用</b></summary>
+
+请复制具体视频的播放页或分享链接。首页、个人主页和专栏网址无法定位单条视频。先确认浏览器能直接播放，再复制新链接重试。站点限流或网络超时时可稍后重试。
+
+如果多个公开 B 站视频持续解析失败，可退出程序，从 [yt-dlp 官方发行页](https://github.com/yt-dlp/yt-dlp/releases) 获取适用于 Windows x64 的版本并替换 `tools\yt-dlp.exe`。
+
+</details>
+
+<details>
+<summary><b>已下载的视频会过期吗？清空记录会不会删文件？</b></summary>
+
+MP4 保存在电脑上，可以离线播放、复制和备份。程序不会定期清理视频，移除任务或清空记录也不会删除文件。再次下载会保留已有同名文件，若旧文件损坏，请先移走它或更换目录。
+
+保存位置、画质和最近 100 条已结束任务保存在 `%LOCALAPPDATA%\Bdownload\settings.json`。重启时尚未完成的任务显示为「已停止」，点击「继续」即可。
+
+</details>
+
+还有问题？欢迎[提交 Issue](https://github.com/RosyStorm/Bdownload/issues/new)，附上程序版本、平台、错误提示和复现步骤。请勿上传个人设置文件或含访问参数的完整链接。
+
+## 开发与构建
+
+<details>
+<summary><b>从源码构建、运行测试和生成安装包</b></summary>
+
+在 Windows x64 上准备 .NET 8 SDK 或兼容的新版本 SDK、PowerShell 7，以及支持 7z 的 Windows tar 或 7-Zip。在项目根目录执行以下命令。
 
 ```powershell
 .\setup-tools.ps1
@@ -104,11 +156,10 @@ dotnet run --project .\tests\Checks.csproj -c Release
 .\installer\build-installer.ps1
 ```
 
-`setup-tools.ps1` 下载依赖组件并核对 SHA-256，解压时使用支持 7z 的 Windows tar 或安装在默认目录的 7-Zip。运行 `.\setup-tools.ps1 -VerifyOnly` 可离线校验已有组件。构建结果位于项目根目录，使用 `-Package` 时同时生成包含运行环境和组件的 `Bdownload-win-x64.zip`。
+- `.\setup-tools.ps1 -VerifyOnly` 离线核对已有组件。应用通过独立进程使用 [yt-dlp](https://github.com/yt-dlp/yt-dlp) 和 [FFmpeg / FFprobe](https://ffmpeg.org/)，随附版本、来源和许可见 [tools/licenses](./tools/licenses)。
+- `.\build.ps1 -Package` 在项目根目录生成便携包。使用 `.\installer\build-installer.ps1 -SmokeTest` 可在隔离目录验证安装、覆盖安装、卸载和文件保留。详见[安装包构建说明](./installer/README.md)。
 
-最后一步用校验过的 NSIS 编译器生成当前用户安装包。运行 `.\installer\build-installer.ps1 -SmokeTest` 可在独立目录验证安装、覆盖安装、卸载和用户文件保留。
-
-可选的联网测试会把测试视频保存到 `.check` 目录。小红书、抖音和微信视频号测试需提供有权使用的公开视频链接。视频号联网测试会启用上文所述的第三方解析服务。
+联网测试会把文件保存到 `.check`。请将示例中的占位符替换为有权使用的公开视频链接。视频号联网测试会启用上文提到的第三方解析服务。
 
 ```powershell
 dotnet run --project .\tests\Checks.csproj -c Release -- --online --ui-online
@@ -117,3 +168,21 @@ dotnet run --project .\tests\Checks.csproj -c Release -- --douyin-online "https:
 dotnet run --project .\tests\Checks.csproj -c Release -- --xhs-online "https://xhslink.com/o/REPLACE_WITH_ID" --xhs-clean
 dotnet run --project .\tests\Checks.csproj -c Release -- --wechat-online "https://weixin.qq.com/sph/REPLACE_WITH_ID"
 ```
+
+</details>
+
+## 赞助主包
+
+<p align="center">
+  <strong>如果 Bdownload 帮到了你，随意赞助一下主包吧 ☕</strong><br>
+  <sub>用微信扫一扫，或给项目点颗星 ⭐，都是对主包的鼓励。</sub>
+</p>
+
+<p align="center">
+  <a href="./docs/assets/wechat-sponsor.png"><img src="./docs/assets/wechat-sponsor.png" width="230" alt="微信赞助二维码，点击查看原图"></a>
+</p>
+
+<p align="center">
+  感谢你的支持，祝你用得顺手！<br><br>
+  <a href="https://github.com/RosyStorm/Bdownload#readme">回到顶部 ↑</a>
+</p>

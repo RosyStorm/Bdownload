@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="182" height="48" viewBox="0 0 182 48" role="img" aria-label="下载免安装便携版 ZIP">
+  <rect x=".7" y=".7" width="180.6" height="46.6" rx="10" fill="#edf5ff" stroke="#94bdf8" stroke-width="1.4"/>
+  <g fill="none" stroke="#2058b5" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M17 19h18v14H17zM16 14h20v5H16zM26 22v7m-3-3 3 3 3-3"/>
+  </g>
+  <text x="47" y="30" font-family="Microsoft YaHei UI,PingFang SC,Noto Sans CJK SC,sans-serif" font-size="16" font-weight="bold" fill="#194c9e">下载便携版</text>
+  <text x="140" y="29" font-size="13" font-weight="bold" font-family="Segoe UI,Arial,sans-serif" fill="#4873ab">ZIP</text>
+</svg>
