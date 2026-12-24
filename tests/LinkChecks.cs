@@ -72,6 +72,12 @@ internal static class LinkChecks
         const string id = "7123456789012345678";
         const string video = "https://www.douyin.com/video/" + id;
         const string shortLink = "https://v.douyin.com/Ab-C_dE123/";
+        const string escaped = @"https\://v.douyin.com/Ab-C_dE123/";
+        const string suffix = " :6am k@w.SY abC:/ 02/26 ";
+        Expect(escaped + suffix, shortLink);
+        Expect(shortLink + suffix, shortLink);
+        Expect($"抖音分享{escaped} {shortLink}\n{Share}", shortLink, Share);
+        Expect($@"HTTPS\://www.douyin.com/video/{id}", video);
         Expect(video, video);
         Expect($"（{video}/?previous_page=web&from=share#top）。", video);
         Expect($"douyin.com/video/{id} http://WWW.DOUYIN.COM/video/{id}/", video);
@@ -100,6 +106,8 @@ internal static class LinkChecks
             "https://www.douyin.com/#modal_id=123", "https://m.douyin.com/share/video/abc/",
             "https://www.iesdouyin.com/?modal_id=123", "https://v.douyin.com/", shortLink + "extra",
             "https://v.douyin.com/id%2Ftwo", "https://v.douyin.com/" + new string('a', 65),
+            @"https\://v.douyin.com.evil.example/Abcd/", @"https\://v.douyin.com/Ab\cd/",
+            @"https\\://v.douyin.com/Abcd/", $"https://evil.example/?url={escaped}",
             "https://v.douyin.com.evil.example/Abcd/", "https://www.douyin.com@evil.example/video/123",
             "https://evil.example@www.douyin.com/video/123", "https://www.douyin.com:8080/video/42",
             "https://notdouyin.com/video/123", "https://other.douyin.com/?modal_id=123",

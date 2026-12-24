@@ -48,9 +48,10 @@ internal static class BiliLinks
     internal static bool IsWeChat(string url) =>
         url.StartsWith(WeChatPrefix, StringComparison.Ordinal) && WeChatId.IsMatch(url.AsSpan(WeChatPrefix.Length));
 
+    // Some copied shares escape the scheme colon (https\://). Keep the host and path strict.
     private static readonly Regex DouyinLink = new(
         """
-        ^ (?:(?:\#?[\u3400-\u9fff]+:?)? (?i:https?://))?
+        ^ (?:(?:\#?[\u3400-\u9fff]+:?)? (?i:https?\\?://))?
         (?<host>(?i:(?:www\.|m\.|v\.)?douyin\.com|(?:www\.)?iesdouyin\.com))
         (?<path>/[^?#\\]*)? (?:\?(?<query>[^#]*))? (?:\#.*)? $
         """, Options | RegexOptions.IgnorePatternWhitespace);

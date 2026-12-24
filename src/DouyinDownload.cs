@@ -39,7 +39,7 @@ internal sealed partial class DownloadEngine
             var uri = post.Media;
             for (int hop = 0; hop < 5; hop++)
             {
-                if (!ValidDouyinMedia(uri))
+                if (!ValidDouyinMedia(uri, redirected: hop > 0))
                     throw new InvalidDataException($"暂不支持此抖音视频服务器（{uri.Host}），请稍后重试。");
                 using var message = new HttpRequestMessage(HttpMethod.Get, uri) { Headers = { Referrer = page } };
                 using var video = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, token);
@@ -64,9 +64,12 @@ internal sealed partial class DownloadEngine
     private static bool PlainHttps(Uri uri) =>
         uri.IsAbsoluteUri && uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort && uri.UserInfo.Length == 0;
 
-    private static bool ValidDouyinMedia(Uri uri) => PlainHttps(uri) &&
+    // The official player sometimes routes a share via a dynamic bdcgslb node.
+    // Accept that domain only after a trusted playback URL issued a redirect.
+    private static bool ValidDouyinMedia(Uri uri, bool redirected = false) => PlainHttps(uri) &&
         (uri.Host is "aweme.snssdk.com" or "www.iesdouyin.com" or "www.douyin.com" ||
-            uri.Host.EndsWith(".douyinvod.com", StringComparison.OrdinalIgnoreCase));
+            uri.Host.EndsWith(".douyinvod.com", StringComparison.OrdinalIgnoreCase) ||
+            (redirected && uri.Host.EndsWith(".bdcgslb.com", StringComparison.OrdinalIgnoreCase)));
 
     private static Uri? RedirectTarget(HttpResponseMessage response, Uri source)
     {

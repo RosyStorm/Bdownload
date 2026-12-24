@@ -12,7 +12,7 @@
     <ApplicationIcon>Logo.ico</ApplicationIcon>
     <Description>Bdownload 哔哩哔哩、抖音与微信视频号下载</Description>
     <Product>Bdownload</Product>
-    <Version>1.2.0</Version>
+    <Version>1.2.1</Version>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Checks" />

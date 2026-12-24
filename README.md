@@ -1,12 +1,12 @@
 # Bdownload · 哔哩哔哩、抖音与微信视频号下载
 
-[下载 Windows x64 安装版](https://github.com/RosyStorm/Bdownload/releases/download/v1.2.0/Bdownload-Setup-1.2.0-x64.exe) · [下载免安装便携包](https://github.com/RosyStorm/Bdownload/releases/latest/download/Bdownload-win-x64.zip) · [查看版本与校验值](https://github.com/RosyStorm/Bdownload/releases/latest)
+[下载 Windows x64 安装版](https://github.com/RosyStorm/Bdownload/releases/download/v1.2.1/Bdownload-Setup-1.2.1-x64.exe) · [下载免安装便携包](https://github.com/RosyStorm/Bdownload/releases/latest/download/Bdownload-win-x64.zip) · [查看版本与校验值](https://github.com/RosyStorm/Bdownload/releases/latest)
 
 适用于 Windows 10 / 11 x64。下载好的 MP4 可以离线播放、复制到其他硬盘或自行备份。程序不会定期清理视频。
 
 ## 安装与启动
 
-- **安装版**适合日常使用。运行 `Bdownload-Setup-1.2.0-x64.exe`，按向导操作。程序安装到当前用户的 `%LOCALAPPDATA%\Programs\Bdownload`，可从开始菜单启动，也可选择创建桌面快捷方式。更新前先退出程序。可通过 Windows“已安装的应用”卸载，卸载会保留已下载的视频和个人设置。
+- **安装版**适合日常使用。运行 `Bdownload-Setup-1.2.1-x64.exe`，按向导操作。程序安装到当前用户的 `%LOCALAPPDATA%\Programs\Bdownload`，可从开始菜单启动，也可选择创建桌面快捷方式。更新前先退出程序。可通过 Windows“已安装的应用”卸载，卸载会保留已下载的视频和个人设置。
 - **便携版**解压后双击 `Bdownload.exe`，保留旁边的 `tools` 文件夹。两个版本都已包含运行环境和下载组件，共用当前用户的下载记录和设置。
 - 本版本没有代码签名。可用 PowerShell 的 `Get-FileHash` 核对下载文件的 SHA-256 与发布页是否一致。
 
@@ -21,11 +21,11 @@
 
 ## 抖音
 
-支持 `https://www.douyin.com/video/…` 视频页、`https://v.douyin.com/…/` 短链、移动分享页和带 `modal_id` 的网页链接。可以直接粘贴含短链的分享文案。
+支持 `https://www.douyin.com/video/…` 视频页、`https://v.douyin.com/…/` 短链、移动分享页和带 `modal_id` 的网页链接。可以直接粘贴整段分享文案，包含 `https\://` 的链接也能识别，无需删除末尾的口令或日期。
 
 - 程序直接读取抖音公开分享页，保留分享版画质和水印。下载时不读取浏览器 Cookie，也不会把抖音链接发送给视频号解析服务。
 - 每个视频保存为单个 MP4 文件，文件名含作者、标题和作品编号。程序检查文件格式、视频轨道和时长，验证通过后才写入最终文件。停止后会清理临时文件，再次下载从头开始。
-- 仅支持公开可下载的单条视频。图集、直播、需登录或受限的作品不支持。若短链失效，请复制完整播放页链接。遇到暂不支持的视频服务器，可稍后重试。
+- 仅支持公开可下载的单条视频。图集、直播、需登录或受限的作品不支持。若短链失效，请复制完整播放页链接。更新后可直接在原来的失败任务上点击“重试”。
 
 ## 微信视频号
 

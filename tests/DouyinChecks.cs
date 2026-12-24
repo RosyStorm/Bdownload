@@ -19,6 +19,7 @@ internal static class DouyinChecks
     private const string Share = "https://www.iesdouyin.com/share/video/" + Id + "/";
     private const string Play = "https://aweme.snssdk.com/aweme/v1/playwm/?video_id=mock&token=SECRET";
     private const string Media = "https://v1.douyinvod.com/foo.mp4";
+    private const string Node = "https://mock-route.bdcgslb.com/foo.mp4?token=SECRET";
 
     public static async Task RunAsync(string tools, string output)
     {
@@ -50,6 +51,11 @@ internal static class DouyinChecks
         await RejectAsync("download-disabled", (Share, Page(disabled: true)));
         await RejectAsync("untrusted-player", (Share, Page(url: Play.Replace("snssdk.com", "snssdk.com.example"))));
         await RejectAsync("untrusted-cdn", (Share, Page()), (Play, Redirect(Media.Replace("douyinvod.com", "douyinvod.com.example"))));
+        await RejectAsync("direct-node", (Share, Page(url: Node)));
+        await RejectAsync("fake-node", (Share, Page()), (Play, Redirect(Node.Replace(".com/", ".com.example/"))));
+        await RejectAsync("wrong-node-port", (Share, Page()), (Play, Redirect(Node.Replace(".com/", ".com:8080/"))));
+        await RejectAsync("node-downgrade", (Share, Page()), (Play, Redirect(Node.Replace("https:", "http:"))));
+        await RejectAsync("node-redirect", (Share, Page()), (Play, Redirect(Node)), (Node, Redirect("https://example.com/")));
         await RejectAsync("downgrade", (Share, Page()), (Play, Redirect(Media.Replace("https:", "http:"))));
         await RejectAsync("html-media", (Share, Page()), (Play, Redirect(Media)), (Media, Html("<html>Unavailable</html>")));
         await RejectAsync("bad-video", (Share, Page()), (Play, Redirect(Media)), (Media, Video(sample[..32])));
@@ -69,8 +75,13 @@ internal static class DouyinChecks
         catch (OperationCanceledException) when (stop.IsCancellationRequested && !token.IsCancellationRequested) { }
         Check(interrupted.Complete && interrupted.Saved == null && Empty(request.Folder), "Cancellation left a partial file");
 
+        using var routed = new Script((Share, Page()), (Play, Redirect(Node)), (Node, Video(sample)));
+        await new DownloadEngine(tools, routed).DownloadAsync(request with { Folder = Path.Combine(root, "分发节点") }, routed, token);
+        Check(routed.Complete && routed.Saved?.File is { } routedFile &&
+            sample.SequenceEqual(await File.ReadAllBytesAsync(routedFile, token)), "Missing MP4 from the redirected node");
+
         using var first = new Script((Short, Redirect(Share + "?from=share")), (Share, Page()),
-            (Play, Redirect(Media)), (Media, Video(sample)));
+            (Play, Redirect(Node)), (Node, Redirect(Media)), (Media, Video(sample)));
         await new DownloadEngine(tools, first).DownloadAsync(request with { Link = Short }, first, token);
         Check(first.Complete && first.Saved is { Percent: 100 } && first.Saved.Title.Contains("海边"), "Missing Douyin completion");
         var path = first.Saved!.File!;
