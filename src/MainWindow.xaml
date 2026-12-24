@@ -91,8 +91,13 @@
                     <TextBlock Text="仅向 ynvan.com 提交视频号短链，不发送账号信息" FontSize="12"
                                Foreground="{StaticResource Muted}" Margin="12,0,0,0" VerticalAlignment="Center"/>
                 </StackPanel>
-                <TextBlock x:Name="DouyinHint" Text="直接从抖音分享页下载，保留分享版画面和水印。" FontSize="13"
-                           Foreground="{StaticResource Muted}" Margin="0,14,0,0" Visibility="Collapsed"/>
+                <StackPanel x:Name="DouyinPanel" Orientation="Horizontal" Margin="0,14,0,0" Visibility="Collapsed">
+                    <CheckBox x:Name="DouyinNoWatermark" Content="下载无水印版" FontSize="13" Foreground="#344762"
+                              Cursor="Hand" Padding="6,0,0,0" VerticalContentAlignment="Center" IsChecked="False"
+                              ToolTip="仅影响新加入的抖音任务。无水印版不可用时会提示失败，重试时沿用原任务的选择。"/>
+                    <TextBlock Text="仅适用于抖音，作者嵌入画面的标识仍会保留" FontSize="12"
+                               Foreground="{StaticResource Muted}" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                </StackPanel>
                 <Grid Margin="0,17,0,17">
                     <StackPanel x:Name="BiliOptions" Orientation="Horizontal">
                         <TextBlock Text="B 站画质" VerticalAlignment="Center" Margin="0,0,11,0"/>

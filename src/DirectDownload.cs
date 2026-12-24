@@ -32,11 +32,14 @@ internal sealed partial class DownloadEngine
             throw new InvalidDataException("视频时长明显短于原片，请检查已有文件或重试。");
     }
 
+    private static bool IsVideoResponse(HttpResponseMessage response) =>
+        response.StatusCode == HttpStatusCode.OK &&
+        response.Content.Headers.ContentType?.MediaType is "video/mp4" or "application/octet-stream" or null;
+
     private async Task SaveDirectAsync(HttpResponseMessage response, string path, string title, string platform,
         IProgress<Transfer> progress, CancellationToken token, double expectedSeconds = 0)
     {
-        if (response.StatusCode != HttpStatusCode.OK ||
-            response.Content.Headers.ContentType?.MediaType is not ("video/mp4" or "application/octet-stream" or null))
+        if (!IsVideoResponse(response))
             throw new InvalidDataException($"{platform}视频地址已失效或暂不可用，请点击重试。");
 
         var folder = Path.GetDirectoryName(path)!;

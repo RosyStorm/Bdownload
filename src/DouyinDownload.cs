@@ -9,6 +9,7 @@ internal sealed partial class DownloadEngine
 {
     private const string MobileAgent = "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 " +
         "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+    private const string NoCleanStream = "这条作品暂时无法下载无水印版。可取消勾选后重新添加链接，保存分享版。";
     private sealed record DouyinPost(string Title, Uri Media, double Seconds);
 
     private async Task DownloadDouyinAsync(DownloadRequest request, IProgress<Transfer> progress,
@@ -29,18 +30,23 @@ internal sealed partial class DownloadEngine
             if (response.StatusCode != HttpStatusCode.OK)
                 throw new InvalidDataException("抖音分享页暂时不可用，请确认作品可公开播放。");
 
-            var post = ParseDouyinPost(await response.Content.ReadAsStringAsync(token), id);
-            progress.Report(new(post.Title, "抖音  ·  正在连接视频服务器…"));
+            bool clean = request.DouyinNoWatermark;
+            var post = ParseDouyinPost(await response.Content.ReadAsStringAsync(token), id, clean);
+            var title = clean ? "【无水印】" + post.Title : post.Title;
+            progress.Report(new(title, "抖音  ·  正在连接视频服务器…"));
             string shortTitle = post.Title.Split('#', 2)[0].TrimEnd(' ', '·');
-            var path = Path.Combine(request.Folder, $"抖音 {SafeTitle(shortTitle)} - {id}.mp4");
-            if (await ReportExistingAsync(path, post.Title, progress, token, post.Seconds)) return;
+            var prefix = clean ? "抖音（无水印）" : "抖音";
+            var path = Path.Combine(request.Folder, $"{prefix} {SafeTitle(shortTitle)} - {id}.mp4");
+            if (await ReportExistingAsync(path, title, progress, token, post.Seconds)) return;
 
-            // The site serves the published share version. Keep its media URL and watermark intact.
             var uri = post.Media;
             for (int hop = 0; hop < 5; hop++)
             {
                 if (!ValidDouyinMedia(uri, redirected: hop > 0))
                     throw new InvalidDataException($"暂不支持此抖音视频服务器（{uri.Host}），请稍后重试。");
+                if (clean && (uri.AbsolutePath.Split('/').Contains("playwm", StringComparer.OrdinalIgnoreCase) ||
+                    uri.Query.TrimStart('?').Split('&').Any(s => s.StartsWith("logo_name=", StringComparison.OrdinalIgnoreCase))))
+                    throw new InvalidDataException(NoCleanStream);
                 using var message = new HttpRequestMessage(HttpMethod.Get, uri) { Headers = { Referrer = page } };
                 using var video = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, token);
                 if (RedirectTarget(video, uri) is { } redirect)
@@ -48,7 +54,9 @@ internal sealed partial class DownloadEngine
                     uri = redirect;
                     continue;
                 }
-                await SaveDirectAsync(video, path, post.Title, "抖音", progress, token, post.Seconds);
+                if (clean && !IsVideoResponse(video))
+                    throw new InvalidDataException(NoCleanStream);
+                await SaveDirectAsync(video, path, title, "抖音", progress, token, post.Seconds);
                 return;
             }
             throw new InvalidDataException("抖音视频地址跳转次数过多，请稍后重试。");
@@ -101,7 +109,29 @@ internal sealed partial class DownloadEngine
         throw new InvalidDataException("短链未跳转到公开抖音视频，请复制网页中的完整视频链接。");
     }
 
-    private static DouyinPost ParseDouyinPost(string html, string id)
+    // Use only the video's public player parameters. Never rewrite signed CDN
+    // URLs, forward unknown parameters or guess a video ID from the post ID.
+    private static Uri? PublicDouyinPlayer(Uri share)
+    {
+        if (share.Host != "aweme.snssdk.com" || share.Fragment.Length != 0 ||
+            share.AbsolutePath is not ("/aweme/v1/playwm/" or "/aweme/v1/play/")) return null;
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var player = new List<string>();
+        foreach (var field in share.Query.TrimStart('?').Split('&'))
+        {
+            var pair = field.Split('=', 2);
+            if (pair.Length != 2 || pair[0] is not ("video_id" or "ratio" or "line" or "logo_name") ||
+                !seen.Add(pair[0]) || pair[1].Length is 0 or > 256 ||
+                !pair[1].All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-')) return null;
+            if (pair[0] != "logo_name") player.Add(field);
+        }
+        return seen.Contains("video_id")
+            ? new Uri("https://aweme.snssdk.com/aweme/v1/play/?" + string.Join('&', player))
+            : null;
+    }
+
+    private static DouyinPost ParseDouyinPost(string html, string id, bool clean)
     {
         const string marker = "window._ROUTER_DATA";
         const string missing = "抖音未提供可下载的视频，请确认链接有效、作品公开且无需登录。";
@@ -138,10 +168,14 @@ internal sealed partial class DownloadEngine
                 var title = CleanText(string.Join(" · ", new[] { author, caption }.Where(s => s.Length > 0)));
                 if (title.Length == 0) title = "抖音 · " + id;
                 foreach (var link in urls.EnumerateArray())
-                    if (link.ValueKind == JsonValueKind.String && Uri.TryCreate(link.GetString(), UriKind.Absolute, out var media)
-                        && ValidDouyinMedia(media))
-                        return new(title, media, Number(Field(video, "duration").ToString()) / 1000);
-                throw new InvalidDataException(missing);
+                {
+                    if (link.ValueKind != JsonValueKind.String ||
+                        !Uri.TryCreate(link.GetString(), UriKind.Absolute, out var media) || !ValidDouyinMedia(media))
+                        continue;
+                    var source = clean ? PublicDouyinPlayer(media) : media;
+                    if (source != null) return new(title, source, Number(Field(video, "duration").ToString()) / 1000);
+                }
+                throw new InvalidDataException(clean ? NoCleanStream : missing);
             }
         }
         throw new InvalidDataException(missing);

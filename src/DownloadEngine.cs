@@ -9,7 +9,8 @@ using System.Text.RegularExpressions;
 namespace Bdownload;
 
 internal record DownloadRequest(string Link, string Folder, int Quality, bool AllParts,
-    [property: System.Text.Json.Serialization.JsonIgnore] bool AllowPublicResolver = false);
+    [property: System.Text.Json.Serialization.JsonIgnore] bool AllowPublicResolver = false,
+    bool DouyinNoWatermark = false);
 internal record Transfer(string Title, string Detail, double? Percent = null, string? File = null);
 internal record VideoInfo(string Resolution, TimeSpan Duration, bool HasAudio, long Size);
 

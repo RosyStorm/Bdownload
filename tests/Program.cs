@@ -12,6 +12,14 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        int douyin = Array.IndexOf(args, "--douyin-online");
+        bool clean = args.Contains("--douyin-clean");
+        if ((clean && douyin < 0) || (douyin >= 0 && (douyin + 1 >= args.Length ||
+            args[douyin + 1].StartsWith("--", StringComparison.Ordinal))))
+        {
+            Console.Error.WriteLine("Usage: --douyin-online <public Douyin share or video link> [--douyin-clean]");
+            return 2;
+        }
         int wx = Array.IndexOf(args, "--wechat-online");
         if (wx >= 0 && (wx + 1 >= args.Length || !BiliLinks.IsWeChat(args[wx + 1])
             || wx != Array.LastIndexOf(args, "--wechat-online")))
@@ -35,13 +43,8 @@ internal static class Program
                 await DouyinChecks.RunAsync(tools, root);
                 Console.WriteLine("Link and engine checks passed.");
                 await TestWindow(Path.Combine(root, "ui"), tools, args.Contains("--ui-online"));
-                int douyin = Array.IndexOf(args, "--douyin-online");
                 if (douyin >= 0)
-                {
-                    if (douyin + 1 >= args.Length)
-                        throw new ArgumentException("Supply a public Douyin share or video link after --douyin-online.");
-                    await TestDouyinWindow(root, tools, args[douyin + 1]);
-                }
+                    await TestDouyinWindow(root, tools, args[douyin + 1], clean);
                 if (wx >= 0)
                 {
                     var destination = wx + 2 < args.Length && !args[wx + 2].StartsWith("--", StringComparison.Ordinal)
@@ -96,7 +99,7 @@ internal static class Program
             "Persist share, never persist permission");
     }
 
-    private static async Task TestDouyinWindow(string root, string tools, string link)
+    private static async Task TestDouyinWindow(string root, string tools, string link, bool clean)
     {
         var canonical = BiliLinks.Parse(link).Single();
         Check(BiliLinks.IsDouyin(canonical), "Use a Douyin link");
@@ -110,11 +113,14 @@ internal static class Program
         window.Show();
         window.Resolver.IsChecked = true;
         window.Links.Text = link;
-        Check(window.DouyinOptions.IsVisible && !window.BiliOptions.IsVisible && !window.ResolverPanel.IsVisible,
+        Check(window.DouyinOptions.IsVisible && !window.BiliOptions.IsVisible && !window.ResolverPanel.IsVisible &&
+            window.DouyinNoWatermark.IsVisible && window.DouyinNoWatermark.IsChecked == false,
             "Incorrect Douyin controls");
+        window.DouyinNoWatermark.IsChecked = clean;
         await Capture(window, "douyin-share");
         Click(window.StartButton);
         var task = window.Items.Single();
+        Check(task.Request.DouyinNoWatermark == clean, "Incorrect Douyin download version");
         Check(task.IsDouyin && !task.Request.AllowPublicResolver && !task.Request.AllParts && task.Request.Quality == 0,
             "Do not use Bilibili or WeChat settings for Douyin");
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
@@ -125,7 +131,8 @@ internal static class Program
         Check(task.Completed && File.Exists(task.FilePath), "Missing Douyin MP4");
         var video = await new DownloadEngine(tools).ProbeAsync(task.FilePath!, timeout.Token);
         Console.WriteLine(video);
-        Check(Preferences.Read(settings).History.Single().Request.Link == canonical, "Restore Douyin history");
+        var restored = Preferences.Read(settings).History.Single().Request;
+        Check(restored.Link == canonical && restored.DouyinNoWatermark == clean, "Restore Douyin version and link");
     }
 
     private static async Task TestWindow(string folder, string tools, bool online)
@@ -144,20 +151,41 @@ internal static class Program
         }
         var window = OpenWindow();
         await Capture(window, "empty");
-        Check(window.Quality.SelectedIndex == 4 && window.Empty.IsVisible, "Default form");
+        Check(window.Quality.SelectedIndex == 4 && window.Empty.IsVisible && !window.DouyinNoWatermark.IsVisible,
+            "Default form");
         window.Links.Text = "https://v.douyin.com/Mock1/";
-        Check(window.DouyinOptions.IsVisible && !window.WeChatOptions.IsVisible && !window.ResolverPanel.IsVisible,
+        Check(window.DouyinOptions.IsVisible && !window.WeChatOptions.IsVisible && !window.ResolverPanel.IsVisible &&
+            window.DouyinNoWatermark.IsVisible && window.DouyinNoWatermark.IsChecked == false,
             "Show only Douyin controls");
+        var share = window.RequestFor(window.Links.Text);
+        Check(!share.DouyinNoWatermark, "The original share must remain the default");
+        window.DouyinNoWatermark.IsChecked = true;
         window.Links.AppendText("\r\nhttps://weixin.qq.com/sph/MockShare1");
-        Check(window.DouyinOptions.IsVisible && window.WeChatOptions.IsVisible && window.ResolverPanel.IsVisible,
+        Check(window.DouyinOptions.IsVisible && window.WeChatOptions.IsVisible && window.ResolverPanel.IsVisible &&
+            window.DouyinNoWatermark.IsVisible,
             "Show both platforms");
         window.Links.AppendText("\r\n" + link);
-        Check(window.BiliOptions.IsVisible && !window.DirectOptions.IsVisible, "Keep Bilibili options for mixed queues");
+        Check(window.BiliOptions.IsVisible && !window.DirectOptions.IsVisible && window.DouyinNoWatermark.IsVisible,
+            "Keep Bilibili and Douyin options for mixed queues");
+        window.Resolver.IsChecked = true;
+        var mixed = BiliLinks.Parse(window.Links.Text).Select(window.RequestFor).ToArray();
+        Check(mixed[0] == (share with { DouyinNoWatermark = true }) &&
+            mixed[1].AllowPublicResolver && !mixed[1].DouyinNoWatermark &&
+            mixed[2] == new DownloadRequest(link, folder, 480, false), "Keep mixed queue settings platform-specific");
+        window.Resolver.IsChecked = false;
+        window.DouyinNoWatermark.IsChecked = false;
+        new Preferences(folder, 480, [new DownloadItem(mixed[0]).Snapshot()]).Save(settings);
+        var resumed = new DownloadItem(Preferences.Read(settings).History.Single());
+        Check(resumed.CanRetry && resumed.Request == mixed[0] && resumed.Request.DouyinNoWatermark,
+            "A resumed Douyin task must retain the version chosen when enqueued");
+        window.Links.Text = mixed[1].Link;
+        Check(!window.DouyinNoWatermark.IsVisible && window.ResolverPanel.IsVisible, "WeChat-only controls");
         window.Links.Text = "https://www.bilibili.com/";
         Click(window.StartButton);
         Check(window.Notice.IsVisible && window.Items.Count == 0, "Homepage must be rejected");
         window.Links.Text = link;
-        Check(!window.Placeholder.IsVisible && !window.Notice.IsVisible, "Input placeholder");
+        Check(!window.Placeholder.IsVisible && !window.Notice.IsVisible && !window.DouyinNoWatermark.IsVisible,
+            "Bilibili-only controls");
         var request = new DownloadRequest(link, folder, 480, false);
         var test = new DownloadItem(request);
         window.Items.Add(test);

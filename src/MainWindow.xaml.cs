@@ -94,7 +94,7 @@ public partial class MainWindow : Window
         WeChatOptions.Visibility = weChat ? Visibility.Visible : Visibility.Collapsed;
         DouyinOptions.Visibility = douyin ? Visibility.Visible : Visibility.Collapsed;
         ResolverPanel.Visibility = douyin && !weChat ? Visibility.Collapsed : Visibility.Visible;
-        DouyinHint.Visibility = douyin && !weChat ? Visibility.Visible : Visibility.Collapsed;
+        DouyinPanel.Visibility = douyin ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void Paste(object sender, RoutedEventArgs e)
@@ -135,15 +135,21 @@ public partial class MainWindow : Window
         return 0;
     }
 
+    internal DownloadRequest RequestFor(string link)
+    {
+        if (BiliLinks.IsDouyin(link))
+            return new(link, _folder, 0, false, DouyinNoWatermark: DouyinNoWatermark.IsChecked == true);
+        if (BiliLinks.IsWeChat(link))
+            return new(link, _folder, 0, false, AllowPublicResolver: Resolver.IsChecked == true);
+        return new(link, _folder, Qualities[Quality.SelectedIndex], Parts.SelectedIndex == 1);
+    }
+
     private void Enqueue()
     {
         try
         {
             var links = BiliLinks.Parse(Links.Text);
-            var requests = links.Select(link => BiliLinks.IsWeChat(link) || BiliLinks.IsDouyin(link)
-                    ? new DownloadRequest(link, _folder, 0, false, BiliLinks.IsWeChat(link) && Resolver.IsChecked == true)
-                    : new DownloadRequest(link, _folder, Qualities[Quality.SelectedIndex], Parts.SelectedIndex == 1))
-                .Where(request => !AlreadyActive(request)).ToList();
+            var requests = links.Select(RequestFor).Where(request => !AlreadyActive(request)).ToList();
             if (requests.Count == 0) { ShowNotice("相同任务已在下载队列中。"); return; }
             var at = QueueEnd();
             var first = at;
@@ -293,7 +299,7 @@ public partial class MainWindow : Window
         MessageBox.Show(this, """
             粘贴哔哩哔哩链接、BV / av 号、抖音或微信视频号分享链接，每行一个。点击“开始下载”或按 Ctrl + Enter。
 
-            抖音支持视频页、分享短链和复制的分享文案。程序直接读取公开分享页，保留分享版水印，不使用第三方解析。
+            抖音支持视频页、短链和整段分享文案，默认保存分享版。勾选“下载无水印版”后，新加入的抖音任务只下载无平台水印的版本，无法获取时会提示失败。重试时沿用原选择。作者嵌入画面的标识仍会保留。
 
             视频号优先使用微信公开预览。如果只返回封面，可选择“允许视频号第三方解析”。开启后，新建或重试任务会在需要时把视频号短链发送到 ynvan.com，对方可看到短链和请求 IP。重启后开关自动关闭。
 

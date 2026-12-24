@@ -1,12 +1,12 @@
 # Bdownload · 哔哩哔哩、抖音与微信视频号下载
 
-[下载 Windows x64 安装版](https://github.com/RosyStorm/Bdownload/releases/download/v1.2.1/Bdownload-Setup-1.2.1-x64.exe) · [下载免安装便携包](https://github.com/RosyStorm/Bdownload/releases/latest/download/Bdownload-win-x64.zip) · [查看版本与校验值](https://github.com/RosyStorm/Bdownload/releases/latest)
+[下载 Windows x64 安装版](https://github.com/RosyStorm/Bdownload/releases/download/v1.3.0/Bdownload-Setup-1.3.0-x64.exe) · [下载免安装便携包](https://github.com/RosyStorm/Bdownload/releases/latest/download/Bdownload-win-x64.zip) · [查看版本与校验值](https://github.com/RosyStorm/Bdownload/releases/latest)
 
 适用于 Windows 10 / 11 x64。下载好的 MP4 可以离线播放、复制到其他硬盘或自行备份。程序不会定期清理视频。
 
 ## 安装与启动
 
-- **安装版**适合日常使用。运行 `Bdownload-Setup-1.2.1-x64.exe`，按向导操作。程序安装到当前用户的 `%LOCALAPPDATA%\Programs\Bdownload`，可从开始菜单启动，也可选择创建桌面快捷方式。更新前先退出程序。可通过 Windows“已安装的应用”卸载，卸载会保留已下载的视频和个人设置。
+- **安装版**适合日常使用。运行 `Bdownload-Setup-1.3.0-x64.exe`，按向导操作。程序安装到当前用户的 `%LOCALAPPDATA%\Programs\Bdownload`，可从开始菜单启动，也可选择创建桌面快捷方式。更新前先退出程序。可通过 Windows“已安装的应用”卸载，卸载会保留已下载的视频和个人设置。
 - **便携版**解压后双击 `Bdownload.exe`，保留旁边的 `tools` 文件夹。两个版本都已包含运行环境和下载组件，共用当前用户的下载记录和设置。
 - 本版本没有代码签名。可用 PowerShell 的 `Get-FileHash` 核对下载文件的 SHA-256 与发布页是否一致。
 
@@ -23,7 +23,10 @@
 
 支持 `https://www.douyin.com/video/…` 视频页、`https://v.douyin.com/…/` 短链、移动分享页和带 `modal_id` 的网页链接。可以直接粘贴整段分享文案，包含 `https\://` 的链接也能识别，无需删除末尾的口令或日期。
 
-- 程序直接读取抖音公开分享页，保留分享版画质和水印。下载时不读取浏览器 Cookie，也不会把抖音链接发送给视频号解析服务。
+- **默认保存分享版**，保留平台水印。粘贴抖音链接后，可勾选 **下载无水印版**，再点击“开始下载”。这个开关只对新加入的抖音任务生效，重试时沿用原任务的选择。
+- **无水印版**使用抖音公开播放的视频，保留原有画幅和声音，无需裁切、模糊或重新编码。作者嵌入画面的标识和字幕会保留。仅用于自己的作品或已获授权的视频。
+- 无水印版文件名以“抖音（无水印）”开头，可和普通分享版同时保留。获取不到该版本时，程序会提示失败。要改为下载分享版，请取消勾选后重新添加链接。
+- 程序直接读取抖音公开分享页，不读取浏览器 Cookie，也不会把抖音链接发送给视频号解析服务。
 - 每个视频保存为单个 MP4 文件，文件名含作者、标题和作品编号。程序检查文件格式、视频轨道和时长，验证通过后才写入最终文件。停止后会清理临时文件，再次下载从头开始。
 - 仅支持公开可下载的单条视频。图集、直播、需登录或受限的作品不支持。若短链失效，请复制完整播放页链接。更新后可直接在原来的失败任务上点击“重试”。
 
@@ -84,5 +87,6 @@ dotnet run --project .\tests\Checks.csproj -c Release
 ```powershell
 dotnet run --project .\tests\Checks.csproj -c Release -- --online --ui-online
 dotnet run --project .\tests\Checks.csproj -c Release -- --douyin-online "https://v.douyin.com/REPLACE_WITH_ID/"
+dotnet run --project .\tests\Checks.csproj -c Release -- --douyin-online "https://v.douyin.com/REPLACE_WITH_ID/" --douyin-clean
 dotnet run --project .\tests\Checks.csproj -c Release -- --wechat-online "https://weixin.qq.com/sph/REPLACE_WITH_ID"
 ```

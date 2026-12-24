@@ -18,6 +18,8 @@ internal static class DouyinChecks
     private const string Full = "https://www.douyin.com/video/" + Id;
     private const string Share = "https://www.iesdouyin.com/share/video/" + Id + "/";
     private const string Play = "https://aweme.snssdk.com/aweme/v1/playwm/?video_id=mock&token=SECRET";
+    private const string SharePlay = "https://aweme.snssdk.com/aweme/v1/playwm/?line=0&logo_name=mock&ratio=720p&video_id=mock";
+    private const string CleanPlay = "https://aweme.snssdk.com/aweme/v1/play/?line=0&ratio=720p&video_id=mock";
     private const string Media = "https://v1.douyinvod.com/foo.mp4";
     private const string Node = "https://mock-route.bdcgslb.com/foo.mp4?token=SECRET";
 
@@ -29,10 +31,14 @@ internal static class DouyinChecks
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
         var token = timeout.Token;
 
-        async Task RejectAsync(string test, params (string Url, HttpResponseMessage Reply)[] steps)
+        Task RejectAsync(string test, params (string Url, HttpResponseMessage Reply)[] steps) =>
+            RejectRequestAsync(test, false, steps);
+
+        async Task RejectRequestAsync(string test, bool clean, params (string Url, HttpResponseMessage Reply)[] steps)
         {
             using var mock = new Script(steps);
-            var request = new DownloadRequest(steps[0].Url == Short ? Short : Full, Path.Combine(root, test), 0, false);
+            var request = new DownloadRequest(steps[0].Url == Short ? Short : Full, Path.Combine(root, test), 0, false,
+                DouyinNoWatermark: clean);
             try
             {
                 await new DownloadEngine(tools, mock).DownloadAsync(request, mock, token);
@@ -49,6 +55,8 @@ internal static class DouyinChecks
         await RejectAsync("not-a-video", (Share, Html("<html>Unavailable</html>")));
         await RejectAsync("wrong-id", (Share, Page(id: "1234567890123456788")));
         await RejectAsync("download-disabled", (Share, Page(disabled: true)));
+        await RejectRequestAsync("logo-redirect", true, (Share, Page(url: SharePlay)),
+            (CleanPlay, Redirect(Media + "?logo_name=share")));
         await RejectAsync("untrusted-player", (Share, Page(url: Play.Replace("snssdk.com", "snssdk.com.example"))));
         await RejectAsync("untrusted-cdn", (Share, Page()), (Play, Redirect(Media.Replace("douyinvod.com", "douyinvod.com.example"))));
         await RejectAsync("direct-node", (Share, Page(url: Node)));
@@ -60,6 +68,15 @@ internal static class DouyinChecks
         await RejectAsync("html-media", (Share, Page()), (Play, Redirect(Media)), (Media, Html("<html>Unavailable</html>")));
         await RejectAsync("bad-video", (Share, Page()), (Play, Redirect(Media)), (Media, Video(sample[..32])));
         await RejectAsync("too-short", (Share, Page(duration: 30000)), (Play, Redirect(Media)), (Media, Video(sample)));
+
+        // Never guess a playback URL from signed or ambiguous parameters, or silently fall back.
+        await RejectRequestAsync("clean-disabled", true, (Share, Page(url: SharePlay, disabled: true)));
+        await RejectRequestAsync("clean-token", true, (Share, Page(url: SharePlay + "&token=SECRET")));
+        await RejectRequestAsync("clean-duplicate", true, (Share, Page(url: SharePlay + "&video_id=other")));
+        await RejectRequestAsync("clean-bad-id", true, (Share, Page(url: SharePlay.Replace("video_id=mock", "video_id=a%26b"))));
+        await RejectRequestAsync("clean-fallback", true, (Share, Page(url: SharePlay)), (CleanPlay, Redirect(SharePlay)));
+        await RejectRequestAsync("clean-cdn", true, (Share, Page(url: SharePlay)), (CleanPlay, Redirect("https://example.com/")));
+        await RejectRequestAsync("clean-unavailable", true, (Share, Page(url: SharePlay)), (CleanPlay, new(HttpStatusCode.NotFound)));
 
         // Cancel after data reaches the temporary file, before the final chunk.
         var partial = new byte[512 * 1024];
@@ -75,7 +92,8 @@ internal static class DouyinChecks
         catch (OperationCanceledException) when (stop.IsCancellationRequested && !token.IsCancellationRequested) { }
         Check(interrupted.Complete && interrupted.Saved == null && Empty(request.Folder), "Cancellation left a partial file");
 
-        using var routed = new Script((Share, Page()), (Play, Redirect(Node)), (Node, Video(sample)));
+        // The very same share must keep the original URL unless the option is checked.
+        using var routed = new Script((Share, Page(url: SharePlay)), (SharePlay, Redirect(Node)), (Node, Video(sample)));
         await new DownloadEngine(tools, routed).DownloadAsync(request with { Folder = Path.Combine(root, "分发节点") }, routed, token);
         Check(routed.Complete && routed.Saved?.File is { } routedFile &&
             sample.SequenceEqual(await File.ReadAllBytesAsync(routedFile, token)), "Missing MP4 from the redirected node");
@@ -95,6 +113,19 @@ internal static class DouyinChecks
         Check(retry.Complete && retry.Saved?.File == path && File.GetLastWriteTimeUtc(path) == written &&
             Directory.EnumerateFiles(request.Folder, "*", SearchOption.AllDirectories).Single() == path,
             "The full link should reuse the short link's file without fetching the media again");
+
+        var cleanRequest = request with { DouyinNoWatermark = true };
+        using var cleanRun = new Script((Share, Page(url: SharePlay)), (CleanPlay, Redirect(Node)), (Node, Video(sample)));
+        await new DownloadEngine(tools, cleanRun).DownloadAsync(cleanRequest, cleanRun, token);
+        var cleanPath = cleanRun.Saved?.File;
+        Check(cleanRun.Complete && cleanPath != null && cleanPath != path && Path.GetFileName(cleanPath).Contains("无水印") &&
+            cleanPath.EndsWith($" - {Id}.mp4", StringComparison.Ordinal) &&
+            sample.SequenceEqual(await File.ReadAllBytesAsync(cleanPath, token)) && File.GetLastWriteTimeUtc(path) == written,
+            "The clean version must coexist with the original share file");
+        using var cleanRetry = new Script((Share, Page(url: SharePlay)));
+        await new DownloadEngine(tools, cleanRetry).DownloadAsync(cleanRequest, cleanRetry, token);
+        Check(cleanRetry.Complete && cleanRetry.Saved?.File == cleanPath &&
+            Directory.EnumerateFiles(request.Folder).Count() == 2, "A retry must reuse the clean file only");
     }
 
     private static bool Empty(string folder) => !Directory.Exists(folder) ||
