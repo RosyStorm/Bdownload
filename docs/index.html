@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>怎么下载B站视频到电脑？批量保存为 MP4 的图文教程 | Bdownload</title>
+  <meta name="description" content="用 Bdownload 在 Windows 电脑上下载哔哩哔哩视频。复制 BV 号、b23.tv 短链或视频网址，选择画质和分 P，保存为本地 MP4。含安装包、免安装便携版和批量下载步骤。">
+  <link rel="canonical" href="https://rosystorm.github.io/Bdownload/">
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#0a193b">
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:site_name" content="Bdownload">
+  <meta property="og:title" content="怎么下载B站视频到电脑？用 Bdownload 保存为 MP4">
+  <meta property="og:description" content="从粘贴 BV 号到离线播放，图解 Windows 上的画质选择、分 P 和批量下载。">
+  <meta property="og:url" content="https://rosystorm.github.io/Bdownload/">
+  <meta property="og:image" content="https://rosystorm.github.io/Bdownload/assets/share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Bdownload 的 Windows 版 B 站视频下载教程，支持批量下载、分 P 和 MP4 离线播放。">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="./style.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "怎么下载B站视频到电脑？批量保存为 MP4 的图文教程",
+    "url": "https://rosystorm.github.io/Bdownload/",
+    "inLanguage": "zh-CN",
+    "image": "https://rosystorm.github.io/Bdownload/assets/share.png",
+    "author": {"@type": "Person", "name": "RosyStorm", "url": "https://github.com/RosyStorm"},
+    "about": {
+      "@type": "SoftwareApplication",
+      "name": "Bdownload",
+      "operatingSystem": "Windows 10 / 11 x64",
+      "applicationCategory": "MultimediaApplication",
+      "url": "https://github.com/RosyStorm/Bdownload",
+      "downloadUrl": "https://github.com/RosyStorm/Bdownload/releases/latest"
+    }
+  }
+  </script>
+</head>
+<body id="top">
+  <header class="hero">
+    <div class="wrap">
+      <nav aria-label="教程导航">
+        <a class="brand" href="#top"><img src="./assets/icon.svg" alt="" width="34" height="34">Bdownload</a>
+        <a href="#steps">下载步骤</a>
+        <a href="#batch">批量与分 P</a>
+        <a href="#faq">常见问题</a>
+        <a class="repo" href="https://github.com/RosyStorm/Bdownload">GitHub ↗</a>
+      </nav>
+      <div class="intro">
+        <div>
+          <div class="platform">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path d="M0 2.2 6.6 1.3V7.5H0ZM7.6 1.2 16 0V7.5H7.6ZM0 8.5H6.6V14.7L0 13.8ZM7.6 8.5H16V16L7.6 14.8Z"/>
+            </svg>
+            Windows 10 / 11 x64
+          </div>
+          <h1>怎么下载B站视频<br>并保存为 <em>MP4</em>？</h1>
+          <p>在电脑上打开 Bdownload，粘贴哔哩哔哩视频链接或 BV 号。选好画质，点击「开始下载」，就能在本地离线播放。</p>
+          <div class="downloads">
+            <a class="primary" href="https://github.com/RosyStorm/Bdownload/releases/download/v1.4.0/Bdownload-Setup-1.4.0-x64.exe">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10 2v10m-4-4 4 4 4-4M3 12v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/>
+              </svg>
+              下载安装版 <small>EXE</small>
+            </a>
+            <a href="https://github.com/RosyStorm/Bdownload/releases/latest/download/Bdownload-win-x64.zip">免安装版 <small>ZIP</small></a>
+          </div>
+          <div class="release">
+            安装版 v1.4.0 · 未签名
+            <a href="https://github.com/RosyStorm/Bdownload/releases/latest">查看最新版本与 SHA-256 ↗</a>
+          </div>
+        </div>
+        <div class="art" aria-hidden="true"><img src="./assets/banner.svg" width="1200" height="320" alt=""></div>
+      </div>
+    </div>
+  </header>
+  <main>
+    <section class="wrap" id="steps">
+      <h2>三步把 B 站视频下载到电脑</h2>
+      <p>安装版按向导安装。免安装版请完整解压 ZIP，再双击 <code>Bdownload.exe</code>，保留旁边的 <code>tools</code> 文件夹。</p>
+      <div class="walkthrough">
+        <ol>
+          <li>
+            <h3>复制视频链接或 BV 号</h3>
+            <p>打开视频播放页，复制浏览器地址栏里的网址，或用「分享」复制 <code>b23.tv</code> 短链。第一次可以用<a href="https://www.bilibili.com/video/BV1gE411a7hi/">这段 13 秒的示例</a>试试。</p>
+            <div class="sample"><code id="bv">BV1gE411a7hi</code><button data-copy="bv" hidden>复制 BV 号</button></div>
+          </li>
+          <li>
+            <h3>粘贴并选择画质</h3>
+            <p>在「视频链接」框按 <kbd>Ctrl</kbd> + <kbd>V</kbd>。第一次建议保留「最高可用」和「当前分 P」。需要换位置，点保存路径旁的「更改」。</p>
+          </li>
+          <li>
+            <h3>点击「开始下载」</h3>
+            <p>也可以按 <kbd>Ctrl</kbd> + <kbd>Enter</kbd>。完成后点击「打开目录」找到 MP4，默认保存在 Windows「视频」里的 <code>Bdownload</code> 文件夹。</p>
+          </li>
+        </ol>
+        <figure>
+          <a href="./assets/bilibili-download.png" aria-label="查看 Bdownload 下载设置大图">
+            <img src="./assets/bilibili-download.png" width="1278" height="488" alt="Bdownload 已粘贴视频网址，B 站画质为最高可用，范围为当前分 P，右侧是开始下载按钮">
+          </a>
+          <figcaption>下载设置示例 · 点击图片放大</figcaption>
+        </figure>
+      </div>
+    </section>
+    <section class="wrap" id="batch">
+      <h2>怎么批量下载，或只保存其中一集？</h2>
+      <p>同一视频里的多个分段叫「分 P」。下载不同视频时粘贴多条链接，下载同一视频的各集时只要一条。</p>
+      <table>
+        <thead><tr><th scope="col">下载目标</th><th scope="col">粘贴什么</th><th scope="col">选择范围</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">单个视频</th><td>播放页网址、BV 号或 av 号</td><td>当前分 P</td></tr>
+          <tr><th scope="row">只要第 2 集</th><td>切到第 2 集再复制网址，保留 <code>?p=2</code> 参数</td><td>当前分 P</td></tr>
+          <tr><th scope="row">所有分 P</th><td>该视频的任意一集链接，每个分 P 单独保存</td><td>全部分 P</td></tr>
+          <tr><th scope="row">多个视频</th><td>每行一条链接，每批最多 100 条，自动去重</td><td>按需选择</td></tr>
+        </tbody>
+      </table>
+      <p class="note">只粘贴 BV 号并选「当前分 P」时，默认保存第一集。收藏夹和 UP 主主页请改用具体视频的链接。</p>
+    </section>
+    <section class="wrap" id="faq">
+      <h2>常见问题</h2>
+      <details>
+        <summary>为什么选了 1080P，下载到的却是 720P？</summary>
+        <p>画质选项表示偏好。程序不读取浏览器登录状态，能下载的画质取决于视频公开提供的播放源。指定画质不可用时，程序优先选择不高于目标的版本。</p>
+      </details>
+      <details>
+        <summary>分享短链无法识别，怎么办？</summary>
+        <p>请先在浏览器中打开短链，确认无需登录就能正常播放，然后复制跳转后的完整播放页网址或 BV 号。遇到限流时稍后再试。直播、付费内容和需要验证的视频不在支持范围内。</p>
+      </details>
+      <details>
+        <summary>音频和视频要自己合并吗？</summary>
+        <p>不用。Bdownload 会调用随附的 FFmpeg 合并分开的音视频流，再检查 MP4。若合并失败，先检查磁盘剩余空间和 <code>tools</code> 文件夹是否完整。原视频没有音轨时无法补出声音。</p>
+      </details>
+      <details>
+        <summary>下载中断后怎么继续？文件会过期吗？</summary>
+        <p>保留原目录和临时文件，点击任务旁的「继续」尝试续传，能否续传取决于视频源。已完成的 MP4 可以离线播放和备份，清空下载记录不会删除文件。</p>
+      </details>
+      <details>
+        <summary>抖音、小红书和微信视频号也能下载吗？</summary>
+        <p>可以粘贴公开的视频分享链接或分享文案。小红书仅支持视频笔记。微信视频号的第三方解析选项默认关闭，开启前请阅读<a href="https://github.com/RosyStorm/Bdownload#平台支持">各平台说明和隐私提示</a>。</p>
+      </details>
+      <p class="note">仅下载和处理自己的作品或已获授权的公开内容。Bdownload 是独立开发的 Windows 桌面工具，与哔哩哔哩无隶属关系。</p>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap">
+      <a class="brand" href="#top"><img src="./assets/icon.svg" width="28" height="28" alt="">Bdownload</a>
+      <a href="https://github.com/RosyStorm/Bdownload#readme">项目说明</a>
+      <a href="https://github.com/RosyStorm/Bdownload/issues/new">反馈问题</a>
+      <button data-copy="url" hidden>复制教程链接</button>
+    </div>
+  </footer>
+  <script>
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      document.querySelectorAll('[data-copy]').forEach(button => {
+        button.hidden = false;
+        button.setAttribute('aria-live', 'polite');
+        const label = button.textContent;
+        let timer;
+        button.addEventListener('click', async () => {
+          const sample = button.dataset.copy === 'bv';
+          const value = sample ? document.getElementById('bv').textContent : document.querySelector('link[rel="canonical"]').href;
+          try {
+            await navigator.clipboard.writeText(value);
+            button.textContent = '已复制 ✓';
+          } catch {
+            button.textContent = sample ? '请选中左侧文字复制' : '请复制浏览器地址';
+          }
+          clearTimeout(timer);
+          timer = setTimeout(() => { button.textContent = label; }, 2500);
+        });
+      });
+    }
+  </script>
+</body>
+</html>
