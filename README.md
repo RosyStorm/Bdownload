@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/RosyStorm/Bdownload/releases/download/v1.4.0/Bdownload-Setup-1.4.0-x64.exe"><img src="./docs/assets/setup.svg" width="160" alt="下载 Windows x64 安装版 EXE"></a>&nbsp;
+  <a href="https://github.com/RosyStorm/Bdownload/releases/download/v1.4.1/Bdownload-Setup-1.4.1-x64.exe"><img src="./docs/assets/setup.svg" width="160" alt="下载 Windows x64 安装版 EXE"></a>&nbsp;
   <a href="https://github.com/RosyStorm/Bdownload/releases/latest/download/Bdownload-win-x64.zip"><img src="./docs/assets/portable.svg" width="160" alt="下载免安装便携版 ZIP"></a>
 </p>
 
@@ -41,7 +41,7 @@
 
 两个版本都适用于 **Windows 10 / 11 x64**，已包含运行环境和下载组件。
 
-- **[安装版 EXE](https://github.com/RosyStorm/Bdownload/releases/download/v1.4.0/Bdownload-Setup-1.4.0-x64.exe)**　推荐日常使用。按向导安装，从开始菜单或桌面快捷方式打开。
+- **[安装版 EXE](https://github.com/RosyStorm/Bdownload/releases/download/v1.4.1/Bdownload-Setup-1.4.1-x64.exe)**　推荐日常使用。按向导安装，从开始菜单或桌面快捷方式打开。
 - **[便携版 ZIP](https://github.com/RosyStorm/Bdownload/releases/latest/download/Bdownload-win-x64.zip)**　解压整个压缩包，双击 `Bdownload.exe`，保留旁边的 `tools` 文件夹。
 
 ### 怎么下载B站视频到电脑？
@@ -62,7 +62,7 @@
 程序和安装包尚未签名。在下载目录打开 PowerShell，运行下方命令，将输出值与[发行页的 SHA-256](https://github.com/RosyStorm/Bdownload/releases/latest) 核对。
 
 ```powershell
-Get-FileHash .\Bdownload-Setup-1.4.0-x64.exe -Algorithm SHA256
+Get-FileHash .\Bdownload-Setup-1.4.1-x64.exe -Algorithm SHA256
 # 如果下载的是便携版，请改用下面这条命令
 Get-FileHash .\Bdownload-win-x64.zip -Algorithm SHA256
 ```
@@ -95,6 +95,8 @@ Get-FileHash .\Bdownload-win-x64.zip -Algorithm SHA256
 <summary><b>抖音和小红书的分享文案怎么粘贴？</b></summary>
 
 在 App 的分享菜单选择「复制链接」，直接粘贴整段文字即可。
+
+抖音短链、分享页或视频服务器连接临时中断时，程序会对当前请求自动重试最多 2 次。仍未成功时，请查看提示中的失败环节。短链无法跳转时可以改用视频播放页网址。若视频传输中断，点击「重试」会按原来的无水印设置重新下载。
 
 - **抖音**支持 `v.douyin.com` 短链、移动分享页、带 `modal_id` 的网页和 `https\://` 转义形式，无需删除口令或日期。默认保存带平台水印的分享版。
 - **小红书**支持 `xhslink.com` 短链和 `explore`、`discovery/item` 等视频笔记页。分享参数可能有时效，遇到失效提示时请重新复制完整文案。

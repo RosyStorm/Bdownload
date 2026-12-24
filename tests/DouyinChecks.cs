@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Security.Authentication;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -31,14 +32,15 @@ internal static class DouyinChecks
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
         var token = timeout.Token;
 
-        Task RejectAsync(string test, params (string Url, HttpResponseMessage Reply)[] steps) =>
+        Task<string> RejectAsync(string test, params (string Url, HttpResponseMessage Reply)[] steps) =>
             RejectRequestAsync(test, false, steps);
 
-        async Task RejectRequestAsync(string test, bool clean, params (string Url, HttpResponseMessage Reply)[] steps)
+        async Task<string> RejectRequestAsync(string test, bool clean, params (string Url, HttpResponseMessage Reply)[] steps)
         {
             using var mock = new Script(steps);
             var request = new DownloadRequest(steps[0].Url == Short ? Short : Full, Path.Combine(root, test), 0, false,
                 NoWatermark: clean);
+            string reason;
             try
             {
                 await new DownloadEngine(tools, mock).DownloadAsync(request, mock, token);
@@ -46,9 +48,11 @@ internal static class DouyinChecks
             }
             catch (InvalidDataException e)
             {
-                Check(!e.Message.Contains("SECRET"), test + " leaked a media token");
+                reason = e.Message;
+                Check(!reason.Contains("SECRET") && !reason.Contains("://"), test + " leaked a media URL");
             }
             Check(mock.Complete && mock.Saved == null && Empty(request.Folder), test + " failed at the wrong step or left a file");
+            return reason;
         }
 
         await RejectAsync("short-redirect", (Short, Redirect(Share.Replace("douyin.com", "douyin.com.example"))));
@@ -78,6 +82,32 @@ internal static class DouyinChecks
         await RejectRequestAsync("clean-cdn", true, (Share, Page(url: SharePlay)), (CleanPlay, Redirect("https://example.com/")));
         await RejectRequestAsync("clean-unavailable", true, (Share, Page(url: SharePlay)), (CleanPlay, new(HttpStatusCode.NotFound)));
 
+        // A certificate failure and Retry-After must not provoke another GET.
+        var cert = await RejectAsync("certificate", (Short, Fault(HttpRequestError.SecureConnectionError,
+            new AuthenticationException("SECRET"))));
+        Check(cert.Contains("短链"), "Certificate failure omitted the short-link stage");
+        var limited = await RejectAsync("retry-after", (Share, new(HttpStatusCode.ServiceUnavailable)
+            { Headers = { RetryAfter = new(TimeSpan.FromSeconds(10)) } }));
+        Check(limited.Contains("分享页"), "HTTP failure omitted the share-page stage");
+        var exhausted = await RejectAsync("bounded", (Share, Page()), (Play, Redirect(Node)),
+            (Node, Fault(HttpRequestError.ResponseEnded)), (Node, Fault(HttpRequestError.ResponseEnded)),
+            (Node, Fault(HttpRequestError.ResponseEnded)));
+        Check(exhausted.Contains("视频服务器"), "CDN failure omitted the server stage");
+
+        foreach (var status in new[] { HttpStatusCode.RequestTimeout, HttpStatusCode.BadGateway, HttpStatusCode.GatewayTimeout })
+        {
+            using var cancel = CancellationTokenSource.CreateLinkedTokenSource(token);
+            using var waiting = new Script((Share, new(status))) { StopOnRetry = cancel };
+            var canceled = new DownloadRequest(Full, Path.Combine(root, "取消重试"), 0, false);
+            try
+            {
+                await new DownloadEngine(tools, waiting).DownloadAsync(canceled, waiting, cancel.Token);
+                throw new Exception("Cancellation during backoff did not stop the retry");
+            }
+            catch (OperationCanceledException) when (cancel.IsCancellationRequested && !token.IsCancellationRequested) { }
+            Check(waiting.Complete && waiting.Retries == 1 && Empty(canceled.Folder), "Unexpected work after cancellation");
+        }
+
         // Cancel after data reaches the temporary file, before the final chunk.
         var partial = new byte[512 * 1024];
         sample.CopyTo(partial, 0);
@@ -98,9 +128,14 @@ internal static class DouyinChecks
         Check(routed.Complete && routed.Saved?.File is { } routedFile &&
             sample.SequenceEqual(await File.ReadAllBytesAsync(routedFile, token)), "Missing MP4 from the redirected node");
 
-        using var first = new Script((Short, Redirect(Share + "?from=share")), (Share, Page()),
-            (Play, Redirect(Node)), (Node, Redirect(Media)), (Media, Video(sample)));
+        // A transient error repeats only the failed GET, retaining the exact signed URL.
+        using var first = new Script((Short, Fault(HttpRequestError.NameResolutionError)), (Short, Redirect(Share + "?from=share")),
+            (Share, Fault(HttpRequestError.SecureConnectionError, new IOException("SECRET"))), (Share, Page()),
+            (Play, Fault(HttpRequestError.ConnectionError)), (Play, Redirect(Node)),
+            (Node, new(HttpStatusCode.ServiceUnavailable)), (Node, Redirect(Media)),
+            (Media, new Failure(new TaskCanceledException("SECRET"))), (Media, Video(sample)));
         await new DownloadEngine(tools, first).DownloadAsync(request with { Link = Short }, first, token);
+        Check(first.Retries >= 5, "Missing retry progress");
         Check(first.Complete && first.Saved is { Percent: 100 } && first.Saved.Title.Contains("海边"), "Missing Douyin completion");
         var path = first.Saved!.File!;
         Check(DownloadEngine.IsOutputFile(request.Folder, path) && sample.SequenceEqual(await File.ReadAllBytesAsync(path, token)),
@@ -160,11 +195,21 @@ internal static class DouyinChecks
         Content = new ByteArrayContent(bytes) { Headers = { ContentType = new("video/mp4") } }
     };
 
+    private static Failure Fault(HttpRequestError kind, Exception? inner = null) =>
+        new(new HttpRequestException(kind, Node, inner));
+
+    private sealed class Failure(Exception error) : HttpResponseMessage
+    {
+        public Exception Error { get; } = error;
+    }
+
     private sealed class Script(params (string Url, HttpResponseMessage Reply)[] steps) : HttpMessageHandler, IProgress<Transfer>
     {
         private int index;
         public bool Complete => index == steps.Length;
         public CancellationTokenSource? Stop { get; init; }
+        public CancellationTokenSource? StopOnRetry { get; init; }
+        public int Retries { get; private set; }
         public Transfer? Saved { get; private set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
@@ -174,13 +219,19 @@ internal static class DouyinChecks
                 $"Unexpected Douyin request at step {index + 1}");
             Check(!request.Headers.Contains("Cookie") && request.Headers.Authorization == null, "Unexpected credentials");
             var response = steps[index++].Reply;
+            if (response is Failure failure) return Task.FromException<HttpResponseMessage>(failure.Error);
             response.RequestMessage = request;
             return Task.FromResult(response);
         }
 
         public void Report(Transfer update)
         {
-            Check(!update.ToString().Contains("SECRET"), "Douyin progress exposed a temporary media URL");
+            Check(!update.ToString().Contains("SECRET") && !update.Detail.Contains("://"), "Douyin progress exposed a temporary media URL");
+            if (update.Detail.Contains("重试"))
+            {
+                Retries++;
+                StopOnRetry?.Cancel();
+            }
             if (update.File != null) Saved = update;
             else if (update.Percent is > 0 and < 100) Stop?.Cancel();
         }

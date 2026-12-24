@@ -1,9 +1,19 @@
 #requires -Version 7.0
 # Run .\build.ps1 -Package before building the installer. -SmokeTest produces
 # only a disposable test build, never the public installer.
-param([switch]$SmokeTest)
+[CmdletBinding(DefaultParameterSetName='Build')]
+param(
+    [Parameter(ParameterSetName='Smoke')][switch]$SmokeTest,
+    [Parameter(ParameterSetName='Finalize', Mandatory)][switch]$FinalizeRelease,
+    [Parameter(ParameterSetName='Finalize')][switch]$Preview
+)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+if ($FinalizeRelease) {
+    # A separate post-publication step. Never rebuild files after their hashes were published.
+    & "$PSScriptRoot\finalize-release.ps1" -WhatIf:$Preview
+    return
+}
 $root = Split-Path -Parent $PSScriptRoot
 $scratch = Join-Path $root '.check\installer'
 $id = [guid]::NewGuid().ToString('N')
