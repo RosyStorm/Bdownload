@@ -17,19 +17,12 @@ internal sealed partial class DownloadEngine
     };
 
     private async Task<bool> ReportExistingAsync(string path, string title, IProgress<Transfer> progress,
-        CancellationToken token, double expectedSeconds = 0)
+        CancellationToken token, OutputMode mode, double expectedSeconds = 0)
     {
-        if (!File.Exists(path)) return false;
-        var info = await ProbeAsync(path, token);
-        CheckDuration(info, expectedSeconds);
-        progress.Report(new(title, DirectResult(info, true), 100, path));
+        var existing = await ExistingMediaAsync(path, mode, title, expectedSeconds, false, token);
+        if (existing == null) return false;
+        progress.Report(existing);
         return true;
-    }
-
-    private static void CheckDuration(VideoInfo info, double expectedSeconds)
-    {
-        if (expectedSeconds > 0 && info.Duration.TotalSeconds < expectedSeconds * .95 - 1)
-            throw new InvalidDataException("视频时长明显短于原片，请检查已有文件或重试。");
     }
 
     private static bool IsVideoResponse(HttpResponseMessage response) =>
@@ -37,7 +30,7 @@ internal sealed partial class DownloadEngine
         response.Content.Headers.ContentType?.MediaType is "video/mp4" or "application/octet-stream" or null;
 
     private async Task SaveDirectAsync(HttpResponseMessage response, string path, string title, string platform,
-        IProgress<Transfer> progress, CancellationToken token, double expectedSeconds = 0)
+        IProgress<Transfer> progress, CancellationToken token, OutputMode mode, double expectedSeconds = 0)
     {
         if (!IsVideoResponse(response))
             throw new InvalidDataException($"{platform}视频地址已失效或暂不可用，请点击重试。");
@@ -53,13 +46,8 @@ internal sealed partial class DownloadEngine
                 created = true;
                 await CopyVideoAsync(response, title, platform, file, progress, token);
             }
-            progress.Report(new(title, platform + "  ·  正在检查 MP4 文件"));
-            var info = await ProbeAsync(temp, token);
-            CheckDuration(info, expectedSeconds);
-            token.ThrowIfCancellationRequested();
-            File.Move(temp, path, overwrite: false);
-            created = false;
-            progress.Report(new(title, DirectResult(info, false), 100, path));
+            progress.Report(new(title, platform + "  ·  正在处理并检查音视频"));
+            progress.Report(await ProduceAsync(temp, null, path, mode, title, expectedSeconds, false, token));
         }
         finally
         {
@@ -70,10 +58,6 @@ internal sealed partial class DownloadEngine
             }
         }
     }
-
-    private static string DirectResult(VideoInfo info, bool existed) =>
-        (existed ? "文件已存在" : "已保存") + "  ·  " + info.Resolution + "  ·  " + Bytes(info.Size) +
-        (info.HasAudio ? "" : "  ·  无音轨");
 
     private static string SafeTitle(string text)
     {

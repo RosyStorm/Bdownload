@@ -33,12 +33,12 @@ internal sealed partial class DownloadEngine
                 var title = variant.Length == 0 ? note.Title : $"【{variant}】{note.Title}";
                 var prefix = variant.Length == 0 ? "小红书" : $"小红书（{variant}）";
                 var path = Path.Combine(request.Folder, $"{prefix} {name} - {id}.mp4");
-                if (await ReportExistingAsync(path, title, progress, token, source.Seconds)) return;
+                if (await ReportExistingAsync(path, title, progress, token, request.Mode, source.Seconds)) return;
 
                 progress.Report(new(title, "小红书  ·  正在连接视频服务器…"));
                 using var media = await XhsVideoAsync(client, source.Url, token);
                 if (media == null) continue;
-                await SaveDirectAsync(media, path, title, "小红书", progress, token, source.Seconds);
+                await SaveDirectAsync(media, path, title, "小红书", progress, token, request.Mode, source.Seconds);
                 return;
             }
             throw new InvalidDataException("小红书视频地址已失效或暂不可用，请重新复制分享链接。");

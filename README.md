@@ -12,13 +12,13 @@
 </p>
 
 <p align="center">
-  <strong>粘贴 BV 号或分享链接，批量保存为 MP4。</strong><br>
+  <strong>粘贴 BV 号或链接，批量保存 MP4 或 M4A。</strong><br>
   支持哔哩哔哩、抖音、小红书和微信视频号<br>
   <sub lang="en">Bdownload · Bilibili Video Downloader for Windows</sub>
 </p>
 
 <p align="center">
-  <a href="https://github.com/RosyStorm/Bdownload/releases/download/v1.4.1/Bdownload-Setup-1.4.1-x64.exe"><img src="./docs/assets/setup.svg" width="160" alt="下载 Windows x64 安装版 EXE"></a>&nbsp;
+  <a href="https://github.com/RosyStorm/Bdownload/releases/download/v1.5.0/Bdownload-Setup-1.5.0-x64.exe"><img src="./docs/assets/setup.svg" width="160" alt="下载 Windows x64 安装版 EXE"></a>&nbsp;
   <a href="https://github.com/RosyStorm/Bdownload/releases/latest/download/Bdownload-win-x64.zip"><img src="./docs/assets/portable.svg" width="160" alt="下载免安装便携版 ZIP"></a>
 </p>
 
@@ -32,7 +32,7 @@
 </p>
 
 <p align="center">
-  <a href="./docs/assets/queue.png"><img width="49%" src="./docs/assets/queue.png" alt="下载队列演示，显示下载进度、排队任务和已保存的视频"></a>
+  <a href="./docs/assets/queue.png"><img width="49%" src="./docs/assets/queue.png" alt="下载队列演示，显示音画合并、仅音频任务和保留 B 站弹幕选项"></a>
   <a href="./docs/assets/watermark.png"><img width="49%" src="./docs/assets/watermark.png" alt="本地去水印演示，框选画面右下角的 DEMO 标识"></a><br>
   <sub>下载队列与本地去水印演示 · 点击图片查看大图</sub>
 </p>
@@ -41,7 +41,7 @@
 
 两个版本都适用于 **Windows 10 / 11 x64**，已包含运行环境和下载组件。
 
-- **[安装版 EXE](https://github.com/RosyStorm/Bdownload/releases/download/v1.4.1/Bdownload-Setup-1.4.1-x64.exe)**　推荐日常使用。按向导安装，从开始菜单或桌面快捷方式打开。
+- **[安装版 EXE](https://github.com/RosyStorm/Bdownload/releases/download/v1.5.0/Bdownload-Setup-1.5.0-x64.exe)**　推荐日常使用。按向导安装，从开始菜单或桌面快捷方式打开。
 - **[便携版 ZIP](https://github.com/RosyStorm/Bdownload/releases/latest/download/Bdownload-win-x64.zip)**　解压整个压缩包，双击 `Bdownload.exe`，保留旁边的 `tools` 文件夹。
 
 ### 怎么下载B站视频到电脑？
@@ -49,8 +49,8 @@
 第一次用可以复制 `BV1gE411a7hi`，跟着[图文教程](https://rosystorm.github.io/Bdownload/#steps)试试[这段 13 秒的公开素材](https://www.bilibili.com/video/BV1gE411a7hi/)。
 
 1. **粘贴链接**　打开 Bdownload，按 <kbd>Ctrl</kbd> + <kbd>V</kbd> 粘贴分享文案、视频网址或 BV 号。
-2. **选择画质和范围**　保留「最高可用」和「当前分 P」即可下载当前集。确认保存目录，点击「开始下载」或按 <kbd>Ctrl</kbd> + <kbd>Enter</kbd>。
-3. **找到 MP4**　完成后点击「播放」或「打开目录」。默认保存在 Windows「视频」文件夹下的 `Bdownload`，断网后也能播放。
+2. **[选择输出方式](#输出与弹幕)**　默认「音画合并」会把当前集保存为一个 MP4。想一起保存弹幕，勾选「保留 B 站弹幕（ASS）」。
+3. **开始下载**　确认画质、分 P 和保存目录，点击「开始下载」或按 <kbd>Ctrl</kbd> + <kbd>Enter</kbd>。完成后点「播放」或「打开目录」。默认位置是 Windows「视频」文件夹下的 `Bdownload`。
 
 **想一次下载多个视频？** 四个平台的链接可以混合粘贴，每行一条，每批最多 100 条，自动去重。下载同一视频的全部分 P 时，只需粘贴一条链接并选「全部分 P」。[对照示例选择下载范围 →](https://rosystorm.github.io/Bdownload/#batch)
 
@@ -62,12 +62,27 @@
 程序和安装包尚未签名。在下载目录打开 PowerShell，运行下方命令，将输出值与[发行页的 SHA-256](https://github.com/RosyStorm/Bdownload/releases/latest) 核对。
 
 ```powershell
-Get-FileHash .\Bdownload-Setup-1.4.1-x64.exe -Algorithm SHA256
+Get-FileHash .\Bdownload-Setup-1.5.0-x64.exe -Algorithm SHA256
 # 如果下载的是便携版，请改用下面这条命令
 Get-FileHash .\Bdownload-win-x64.zip -Algorithm SHA256
 ```
 
 </details>
+
+## 输出与弹幕
+
+四个平台都支持以下选项。设置只对新任务生效，重试或继续时会沿用原任务的选择。
+
+| 想保存什么 | 选择 | 每个视频或分 P 的文件 |
+| --- | --- | --- |
+| 日常播放的视频 | **音画合并**（默认） | 一个 MP4，包含原片可用的声音和画面 |
+| 只听声音 | **仅音频** | 一个 M4A |
+| 只看画面 | **仅画面** | 一个静音 MP4 |
+| 分开剪辑画面和声音 | **音画分离** | 一个静音 MP4 和一个同名 M4A |
+
+**离线观看 B 站弹幕**　勾选「保留 B 站弹幕（ASS）」后，每个有可用弹幕的分 P 会多一个同名 `.ass` 字幕文件。把它和 MP4 放在同一目录，用支持 ASS 的播放器加载，播放时可以开关弹幕。
+
+「仅音频」不使用画质、优先无水印或弹幕选项。B 站会尽量只下载所需的音轨或画面。抖音、小红书和微信视频号会先下载公开 MP4，再在本机提取所需内容，完成后只保留所选成品。
 
 ## 平台支持
 
@@ -85,7 +100,7 @@ Get-FileHash .\Bdownload-win-x64.zip -Algorithm SHA256
 <summary><b>B 站画质、分 P 与断点续传</b></summary>
 
 - 支持 `b23.tv` 和 `bili2233.cn` 分享短链。短链失效时，请重新复制播放页网址。
-- 画质默认选「最高可用」。指定画质不可用时，优先选择不高于目标的版本。视频和音频可能分开下载，程序会自动合并并检查 MP4。
+- 画质默认选「最高可用」。指定画质不可用时，优先选择不高于目标的版本。
 - 「当前分 P」保留链接里的 `?p=2` 等参数，未指定时取第一集。「全部分 P」保存该视频的所有分 P。番剧单集链接只取对应集，整季链接按所选范围处理。
 - 点击「继续」时会尝试复用下载目录中 `.Bdownload` 的临时文件。能否续传取决于视频源。其余三个平台停止后会清理临时文件，下次从头下载。
 
@@ -111,7 +126,7 @@ Get-FileHash .\Bdownload-win-x64.zip -Algorithm SHA256
 支持 `weixin.qq.com/sph/…` 短链和 `channels.weixin.qq.com` 分享预览页。默认仅请求微信公开预览。如果预览没有视频地址，可在确认同意后勾选「允许视频号第三方解析」，再点击「重试」。
 
 - 程序会向 [ynvan.com](https://ynvan.com/wechat-channels) 发送规范化的视频号短链，服务方可见该链接和请求 IP。不会发送账号信息、浏览器 Cookie、本地文件、其他分享文字或其他平台链接。
-- 程序核对作品链接、作者和文案后，从腾讯视频服务器保存 MP4。信息不匹配或只返回封面时会停止下载。
+- 程序核对作品链接、作者和文案后，从腾讯视频服务器下载视频。信息不匹配或只返回封面时会停止下载。
 - 该选项与「优先无水印」相互独立。关闭后，排队中的任务也会停止使用第三方解析。已经发出的请求无法撤回。重启程序后该选项默认关闭。
 
 </details>
@@ -132,6 +147,22 @@ Get-FileHash .\Bdownload-win-x64.zip -Algorithm SHA256
 ## 常见问题
 
 <details>
+<summary><b>为什么会看到音频和画面两个文件？视频没有声音怎么办？</b></summary>
+
+想直接播放，请选「音画合并」并等队列显示「已完成」。B 站有时会分别传输声音和画面，下载过程中请保留临时文件。程序用 FFmpeg 优先复制原始音视频流，格式不兼容时再转码，并检查成品。
+
+文件名带 `[分离]` 的 MP4 只有画面，声音在同名 M4A 里。要得到带声音的 MP4，请改选「音画合并」并重新添加链接。原片没有音轨时无法补出声音。若合并失败，请检查磁盘空间，并确认程序旁的 `tools` 文件夹完整。
+
+</details>
+
+<details>
+<summary><b>为什么弹幕不全，或播放时看不到弹幕？</b></summary>
+
+先检查 MP4 旁是否有同名 `.ass` 文件。若播放器没有自动加载，在字幕菜单中手动打开它。程序仅保存 B 站公开接口提供的滚动、固定和逆向弹幕（模式 1–6），数量可能少于网页显示的总数。暂无可用弹幕或获取失败时，队列会提示，视频仍会保留。
+
+</details>
+
+<details>
 <summary><b>链接无法识别，或下载时提示暂不可用</b></summary>
 
 请复制具体视频的播放页或分享链接。首页、个人主页和专栏网址无法定位单条视频。先确认浏览器能直接播放，再复制新链接重试。站点限流或网络超时时可稍后重试。
@@ -143,7 +174,9 @@ Get-FileHash .\Bdownload-win-x64.zip -Algorithm SHA256
 <details>
 <summary><b>已下载的视频会过期吗？清空记录会不会删文件？</b></summary>
 
-MP4 保存在电脑上，可以离线播放、复制和备份。程序不会定期清理视频，移除任务或清空记录也不会删除文件。再次下载会保留已有同名文件，若旧文件损坏，请先移走它或更换目录。
+下载的文件保存在电脑上，可以离线播放、复制和备份。移除任务或清空记录不会删除文件。
+
+用「音画合并」重新下载时，如果程序发现同名旧文件损坏、时长明显不足，或 B 站提供了音轨但旧文件缺少声音，会保留旧文件，将重新下载的成品另存为 `[补全].mp4`。若补全版也已损坏，请先移走它或更换目录。
 
 保存位置、画质和最近 100 条已结束任务保存在 `%LOCALAPPDATA%\Bdownload\settings.json`。重启时尚未完成的任务显示为「已停止」，点击「继续」即可。
 
@@ -168,6 +201,7 @@ dotnet run --project .\tests\Checks.csproj -c Release
 
 - `.\setup-tools.ps1 -VerifyOnly` 离线核对已有组件。应用通过独立进程使用 [yt-dlp](https://github.com/yt-dlp/yt-dlp) 和 [FFmpeg / FFprobe](https://ffmpeg.org/)，随附版本、来源和许可见 [tools/licenses](./tools/licenses)。
 - `.\build.ps1 -Package` 在项目根目录生成便携包。使用 `.\installer\build-installer.ps1 -SmokeTest` 可在隔离目录验证安装、覆盖安装、卸载和文件保留。详见[安装包构建说明](./installer/README.md)。
+- 维护者公开发布新版后，可运行 `.\installer\build-installer.ps1 -FinalizeRelease -Preview` 核对清单，再去掉 `-Preview` 清理已在 GitHub 备份且校验一致的本地旧安装包。
 
 联网测试会把文件保存到 `.check`。请将示例中的占位符替换为有权使用的公开视频链接。视频号联网测试会启用上文提到的第三方解析服务。
 

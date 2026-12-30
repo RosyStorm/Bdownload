@@ -8,11 +8,14 @@ using System.Text.RegularExpressions;
 
 namespace Bdownload;
 
+internal enum OutputMode { Merged, AudioOnly, VideoOnly, Separate }
+
 internal record DownloadRequest(string Link, string Folder, int Quality, bool AllParts,
     [property: System.Text.Json.Serialization.JsonIgnore] bool AllowPublicResolver = false,
     // Keep the v1.3 history key so pending Douyin tasks retain their choice.
-    [property: System.Text.Json.Serialization.JsonPropertyName("DouyinNoWatermark")] bool NoWatermark = false);
-internal record Transfer(string Title, string Detail, double? Percent = null, string? File = null);
+    [property: System.Text.Json.Serialization.JsonPropertyName("DouyinNoWatermark")] bool NoWatermark = false,
+    OutputMode Mode = OutputMode.Merged, bool KeepDanmaku = false);
+internal record Transfer(string Title, string Detail, double? Percent = null, string? File = null, bool? DanmakuSaved = null);
 internal record VideoInfo(string Resolution, TimeSpan Duration, bool HasAudio, long Size);
 
 internal sealed partial class DownloadEngine(string tools, HttpMessageHandler? httpHandler = null)
@@ -52,30 +55,41 @@ internal sealed partial class DownloadEngine(string tools, HttpMessageHandler? h
         throw new InvalidDataException("短链接没有跳转到支持的视频页，请复制浏览器地址栏中的完整视频链接。");
     }
 
-    internal static IEnumerable<string> Arguments(DownloadRequest request, string url, string tools, string temp)
+    internal static IEnumerable<string> Arguments(DownloadRequest request, string url, string tools, string temp,
+        string? ready = null)
     {
         string res = request.Quality == 0 ? "res" : $"res:{request.Quality}";
-        // Prefer playback formats with no watermark indication, including
-        // formats without a note. A baked-in mark can be treated in the editor.
         const string filter = "[format_note!~=?'(?i)(?<!无)水印|(?<!no )watermark']";
-        string formats = request.NoWatermark ? $"bv*{filter}+ba/b{filter}/bv*+ba/b" : "bv*+ba/b";
+        // A comma asks yt-dlp for independent inputs. If there is no audio-only format,
+        // a lower-resolution combined stream can still supply audio for the best picture.
+        string picture = request.NoWatermark ? $"bv*{filter}/bv*" : "bv*";
+        const string sound = "ba/b[acodec!=none]";
+        string formats = request.Mode switch
+        {
+            OutputMode.AudioOnly => sound,
+            OutputMode.VideoOnly => picture,
+            _ => picture + "," + sound
+        };
         string suffix = request.NoWatermark ? " [播放版]" : "";
+        string name = "%(title).60s [%(id)s]" +
+            (request.Mode == OutputMode.AudioOnly ? "" : " [%(resolution)s]") + suffix;
         var args = new List<string> {
             "--ignore-config", "--no-plugin-dirs", "--no-cache-dir", "--encoding", "utf-8",
             "--ffmpeg-location", tools, "--socket-timeout", "20", "--retries", "3",
-            "--fragment-retries", "3", "--abort-on-unavailable-fragments",
-            "--no-overwrites", "--continue", "--no-mtime", "--windows-filenames",
+            "--fragment-retries", "3", "--abort-on-unavailable-fragments", "--abort-on-error",
+            "--no-overwrites", "--continue", "--no-mtime", "--windows-filenames", "--fixup", "never",
             "--no-simulate", "--newline", "--progress", "--progress-delta", "0.25", "--color", "never",
-            "--print", "before_dl:" + InfoTag + "%(.{title,id,resolution,playlist_index,playlist_count,acodec,duration})j",
+            "--print", "before_dl:" + InfoTag +
+                "%(.{title,id,resolution,filename,playlist_index,playlist_count,acodec,vcodec,duration,formats.:.acodec,subtitles.danmaku.0.url})j",
             "--print", "after_move:" + DoneTag + "%(filepath)j",
+            "--print", "after_video:" + EndTag + "%(id)j",
             "--progress-template", "download:" + ProgressTag +
                 "%(info.vcodec)s|%(progress.downloaded_bytes)s|%(progress.total_bytes,progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s|%(progress.status)s",
-            "--progress-template", "postprocess:BD_PROCESS %(progress.status)s",
             "-f", formats, "-S", res + ",vcodec:h264,acodec:aac",
-            "--merge-output-format", "mp4", "--remux-video", "mp4",
-            "--paths", "home:" + request.Folder, "--paths", "temp:" + temp,
-            "-o", "%(title).60s [%(id)s] [%(resolution)s]" + suffix + ".%(ext)s"
+            "--paths", "home:" + (ready ?? temp), "--paths", "temp:" + temp,
+            "-o", name + ".f%(format_id)s.%(ext)s"
         };
+        if (request.KeepDanmaku && request.Mode != OutputMode.AudioOnly) args.Add("--list-subs");
         if (request.AllParts) args.Add("--yes-playlist");
         else args.AddRange(["--no-playlist", "--playlist-items", "1"]);
         args.AddRange(["--", url]);
@@ -85,111 +99,29 @@ internal sealed partial class DownloadEngine(string tools, HttpMessageHandler? h
     public async Task DownloadAsync(DownloadRequest request, IProgress<Transfer> progress, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        if (!Enum.IsDefined(request.Mode)) throw new InvalidDataException("请选择有效的输出方式。");
         bool weChat = BiliLinks.IsWeChat(request.Link), douyin = BiliLinks.IsDouyin(request.Link);
         bool xhs = BiliLinks.IsXiaohongshu(request.Link);
-        foreach (var name in weChat || douyin || xhs ? new[] { "ffprobe" } : new[] { "yt-dlp", "ffmpeg", "ffprobe" })
+        foreach (var name in weChat || douyin || xhs ? new[] { "ffmpeg", "ffprobe" } : new[] { "yt-dlp", "ffmpeg", "ffprobe" })
             if (!File.Exists(Path.Combine(tools, name + ".exe")))
                 throw new FileNotFoundException($"缺少 tools\\{name}.exe，请将完整的 tools 文件夹放在程序旁。");
-        if (xhs)
+        if (xhs) await DownloadXiaohongshuAsync(request, progress, token, httpHandler);
+        else if (weChat) await DownloadWeChatAsync(request, progress, token, httpHandler);
+        else if (douyin) await DownloadDouyinAsync(request, progress, token, httpHandler);
+        else
         {
-            await DownloadXiaohongshuAsync(request, progress, token, httpHandler);
-            return;
-        }
-        if (weChat)
-        {
-            await DownloadWeChatAsync(request, progress, token, httpHandler);
-            return;
-        }
-        if (douyin)
-        {
-            await DownloadDouyinAsync(request, progress, token, httpHandler);
-            return;
-        }
-        var url = await ResolveAsync(request.Link, request.AllParts, token);
-        Directory.CreateDirectory(request.Folder);
-        var temp = Path.Combine(request.Folder, ".Bdownload");
-        string title = "", resolution = "", sequence = "";
-        bool expectAudio = false, downloading = false;
-        double duration = 0;
-        int count = 0;
-        try
-        {
-            await ExecuteAsync("yt-dlp", Arguments(request, url, tools, temp), async line =>
-            {
-                if (line.StartsWith(InfoTag, StringComparison.Ordinal))
-                {
-                    using var doc = JsonDocument.Parse(line[InfoTag.Length..]);
-                    var data = doc.RootElement;
-                    string Get(string key) => data.TryGetProperty(key, out var value) ? value.ToString() : "";
-                    title = Get("title").ReplaceLineEndings(" ");
-                    if (request.NoWatermark) title = "【播放版】" + title;
-                    resolution = Get("resolution");
-                    expectAudio = Get("acodec") is not ("" or "none" or "unknown");
-                    duration = Number(Get("duration"));
-                    string index = Get("playlist_index"), total = Get("playlist_count");
-                    sequence = index == "" ? "" : $"第 {index}{(total == "" ? "" : " / " + total)} 项  ·  ";
-                    downloading = false;
-                    progress.Report(new(title, sequence + resolution + "  ·  准备下载"));
-                }
-                else if (line.StartsWith(ProgressTag, StringComparison.Ordinal))
-                {
-                    downloading = true;
-                    var status = ParseProgress(line[ProgressTag.Length..]);
-                    progress.Report(new(title, sequence + resolution + "  ·  " + status.Text, status.Percent));
-                }
-                else if (line == "BD_PROCESS started" && downloading)
-                {
-                    progress.Report(new(title, sequence + resolution + "  ·  正在处理音视频"));
-                }
-                else if (line.StartsWith(DoneTag, StringComparison.Ordinal))
-                {
-                    var path = JsonSerializer.Deserialize<string>(line[DoneTag.Length..]);
-                    if (path == null || !IsOutputFile(request.Folder, path))
-                        throw new InvalidDataException("没有生成预期的 MP4 文件，请检查保存目录。");
-                    progress.Report(new(title, sequence + "正在检查 MP4 文件"));
-                    var media = await ProbeAsync(path, token);
-                    if (expectAudio && !media.HasAudio)
-                        throw new InvalidDataException("生成的视频缺少音轨，请检查已有文件或更换目录后重试。");
-                    if (duration > 0 && media.Duration.TotalSeconds < duration * .95 - 2)
-                        throw new InvalidDataException("文件时长与原视频不符，请检查已有文件或更换目录后重试。");
-                    count++;
-                    string detail = (downloading ? "已保存" : "文件已存在") + "  ·  " + media.Resolution +
-                        "  ·  " + Bytes(media.Size) + (media.HasAudio ? "" : "  ·  无音轨");
-                    progress.Report(new(title, sequence + detail, 100, path));
-                }
-            }, token);
-            if (count == 0) throw new InvalidDataException("未找到可下载的视频，请确认网页能正常播放并检查分 P 编号。");
-        }
-        finally
-        {
-            // Never delete any files here. An interrupted transfer may still be resumable.
-            try { Directory.Delete(temp, recursive: false); }
-            catch (Exception e) when (e is UnauthorizedAccessException or IOException) { }
+            string url = await ResolveAsync(request.Link, request.AllParts, token);
+            await DownloadBiliPartsAsync(request with { Link = url }, progress, token,
+                (partials, ready) => Arguments(request, url, tools, partials, ready));
         }
     }
 
-    internal static bool IsOutputFile(string folder, string file) =>
-        Path.IsPathFullyQualified(file) && Path.GetExtension(file).Equals(".mp4", StringComparison.OrdinalIgnoreCase) &&
+    internal static bool IsOutputFile(string folder, string file) => IsOutputFile(folder, file, OutputMode.Merged);
+
+    internal static bool IsOutputFile(string folder, string file, OutputMode mode) =>
+        Path.IsPathFullyQualified(file) && Path.GetExtension(file).Equals(mode == OutputMode.AudioOnly ? ".m4a" : ".mp4", StringComparison.OrdinalIgnoreCase) &&
         string.Equals(Path.GetDirectoryName(Path.GetFullPath(file)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)), StringComparison.OrdinalIgnoreCase)
         && File.Exists(file);
-
-    internal async Task<VideoInfo> ProbeAsync(string path, CancellationToken token)
-    {
-        using var timer = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timer.CancelAfter(TimeSpan.FromSeconds(30));
-        var json = new StringBuilder();
-        string[] args = ["-v", "error", "-protocol_whitelist", "file", "-show_entries", "stream=codec_type,width,height:format=duration", "-of", "json", "-i", path];
-        await ExecuteAsync("ffprobe", args, line => { json.AppendLine(line); return Task.CompletedTask; }, timer.Token);
-        using var doc = JsonDocument.Parse(json.ToString());
-        var streams = doc.RootElement.GetProperty("streams").EnumerateArray().ToArray();
-        bool HasType(JsonElement stream, string type) => stream.GetProperty("codec_type").GetString() == type;
-        var video = streams.FirstOrDefault(s => HasType(s, "video"));
-        if (video.ValueKind == JsonValueKind.Undefined ||
-            !doc.RootElement.GetProperty("format").TryGetProperty("duration", out var value) || Number(value.ToString()) <= 0)
-            throw new InvalidDataException("MP4 文件缺少有效的视频轨道或时长，请换一个目录重试。");
-        var res = video.GetProperty("width").GetInt32() + " × " + video.GetProperty("height").GetInt32();
-        return new(res, TimeSpan.FromSeconds(Number(value.ToString())), streams.Any(s => HasType(s, "audio")), new FileInfo(path).Length);
-    }
 
     private async Task ExecuteAsync(string name, IEnumerable<string> args, Func<string, Task> output, CancellationToken token)
     {
@@ -269,6 +201,7 @@ internal sealed partial class DownloadEngine(string tools, HttpMessageHandler? h
         if (Has("login", "sign in", "premium", "member", "paywall", "payment", "purchase", "会员", "登录"))
             return "此视频可能需要登录或付费权限，本工具仅下载公开可访问的内容。";
         if (Has("region", "country", "geo-restricted")) return "此视频在当前地区不可用。";
+        if (Has("requested format is not available")) return "找不到所需的音视频轨道，请确认原片有音轨或调整输出方式后重试。";
         if (Has("not available", "not found", "404", "deleted", "removed", "no video formats", "no formats"))
             return "视频或所选格式不可用，请检查链接和分 P 编号。";
         if (Has("timed out", "timeout", "connection", "network", "getaddrinfo", "certificate"))

@@ -35,6 +35,7 @@ public partial class MainWindow : Window
         Width = Math.Min(Width, SystemParameters.WorkArea.Width);
         FolderText.Text = _folder;
         Quality.SelectedIndex = Math.Max(0, Array.IndexOf(Qualities, prefs.Quality));
+        Output.SelectionChanged += (_, _) => RefreshOutput();
         foreach (var entry in prefs.History) Items.Add(new DownloadItem(entry));
         Queue.ItemsSource = Items;
         RefreshQueue();
@@ -91,11 +92,29 @@ public partial class MainWindow : Window
             catch (FormatException) { } // Incomplete input is validated on submit.
         }
         BiliOptions.Visibility = hasBili ? Visibility.Visible : Visibility.Collapsed;
+        KeepDanmaku.Visibility = BiliOptions.Visibility;
         DirectOptions.Visibility = hasBili ? Visibility.Collapsed : Visibility.Visible;
         WeChatOptions.Visibility = weChat ? Visibility.Visible : Visibility.Collapsed;
         DouyinOptions.Visibility = douyin ? Visibility.Visible : Visibility.Collapsed;
         XiaohongshuOptions.Visibility = xhs ? Visibility.Visible : Visibility.Collapsed;
         ResolverPanel.Visibility = !hasText || weChat ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private OutputMode SelectedOutput => (OutputMode)Output.SelectedIndex;
+
+    private void RefreshOutput()
+    {
+        bool video = SelectedOutput != OutputMode.AudioOnly;
+        Quality.IsEnabled = NoWatermark.IsEnabled = KeepDanmaku.IsEnabled = video;
+        Quality.Opacity = NoWatermark.Opacity = KeepDanmaku.Opacity = video ? 1 : .5;
+        DirectHint.Text = video ? "画质以网页提供的版本为准" : "仅保存音频，不输出画面";
+        OutputHint.Text = SelectedOutput switch
+        {
+            OutputMode.AudioOnly => "仅保存 M4A 音频，原视频需要有音轨",
+            OutputMode.VideoOnly => "仅保存无声的 MP4 画面",
+            OutputMode.Separate => "分别保存静音 MP4 和同名的 M4A 音频",
+            _ => "默认将画面和声音合并为一个 MP4 文件"
+        };
     }
 
     private void Paste(object sender, RoutedEventArgs e)
@@ -140,8 +159,10 @@ public partial class MainWindow : Window
     {
         bool weChat = BiliLinks.IsWeChat(link);
         bool direct = weChat || BiliLinks.IsDouyin(link) || BiliLinks.IsXiaohongshu(link);
-        return new(link, _folder, direct ? 0 : Qualities[Quality.SelectedIndex], !direct && Parts.SelectedIndex == 1,
-            AllowPublicResolver: weChat && Resolver.IsChecked == true, NoWatermark: NoWatermark.IsChecked == true);
+        bool video = SelectedOutput != OutputMode.AudioOnly;
+        return new(link, _folder, direct || !video ? 0 : Qualities[Quality.SelectedIndex], !direct && Parts.SelectedIndex == 1,
+            AllowPublicResolver: weChat && Resolver.IsChecked == true, NoWatermark: video && NoWatermark.IsChecked == true,
+            Mode: SelectedOutput, KeepDanmaku: video && !direct && KeepDanmaku.IsChecked == true);
     }
 
     private void Enqueue()
@@ -166,8 +187,7 @@ public partial class MainWindow : Window
 
     private bool AlreadyActive(DownloadRequest request) =>
         Items.Any(i => i.IsActive && (i.Request == request ||
-            (i.IsWeChat && i.Request.Link == request.Link && i.Request.Folder == request.Folder &&
-                i.Request.NoWatermark == request.NoWatermark)));
+            (i.IsWeChat && (i.Request with { AllowPublicResolver = request.AllowPublicResolver }) == request)));
 
     private async void RunQueue()
     {
@@ -262,7 +282,7 @@ public partial class MainWindow : Window
 
     private void PickFolder(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog { Title = "选择 MP4 文件的保存目录", Multiselect = false };
+        var dialog = new OpenFolderDialog { Title = "选择下载文件的保存目录", Multiselect = false };
         if (Directory.Exists(_folder)) dialog.InitialDirectory = _folder;
         if (dialog.ShowDialog(this) != true) return;
         _folder = dialog.FolderName;
@@ -276,7 +296,7 @@ public partial class MainWindow : Window
     private void EditItem(object sender, RoutedEventArgs e)
     {
         var item = (DownloadItem)((Button)sender).DataContext;
-        EditVideo(item.Request.Folder, item.SingleFile ? item.FilePath : null);
+        if (item.CanEdit) EditVideo(item.Request.Folder, item.Count == 1 ? item.FilePath : null);
     }
 
     private void EditVideo(string folder, string? source)
@@ -301,17 +321,17 @@ public partial class MainWindow : Window
     private void OpenItem(object sender, RoutedEventArgs e)
     {
         var item = (DownloadItem)((Button)sender).DataContext;
-        Open(item.Request.Folder, item.Count == 1 ? item.FilePath : null);
+        Open(item.Request.Folder, item.SingleFile ? item.FilePath : null, item.Request.Mode);
     }
 
-    private void Open(string folder, string? file)
+    private void Open(string folder, string? file, OutputMode mode = OutputMode.Merged)
     {
         try
         {
             if (file == null) Directory.CreateDirectory(folder);
-            else if (!DownloadEngine.IsOutputFile(folder, file))
+            else if (!DownloadEngine.IsOutputFile(folder, file, mode))
             {
-                ShowNotice("找不到原来的 MP4 文件，可能已被移动或重命名。");
+                ShowNotice("找不到原来的文件，可能已被移动或重命名。");
                 return;
             }
             Process.Start(new ProcessStartInfo(file ?? folder) { UseShellExecute = true });
@@ -323,6 +343,10 @@ public partial class MainWindow : Window
     private void Help(object sender, RoutedEventArgs e) =>
         MessageBox.Show(this, """
             粘贴哔哩哔哩链接、BV / av 号、抖音、小红书视频笔记或微信视频号分享链接，每行一个。点击“开始下载”或按 Ctrl + Enter。
+
+            默认将音画合并为一个 MP4。可单独保存 M4A 音频或静音 MP4，选择“音画分离”会分别保存这两个文件。重试沿用原任务的输出设置。
+
+            勾选“保留 B 站弹幕”可为每个分 P 另存同名 .ass 文件。用支持 ASS 的播放器打开视频，若未自动显示弹幕，可手动加载该字幕文件。
 
             小红书支持 xhslink.com 短链、视频笔记网页和整段分享文案。若分享过期，请重新复制。图文笔记、私密或需登录的内容不支持。
 

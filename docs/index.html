@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>怎么下载B站视频到电脑？批量保存为 MP4 的图文教程 | Bdownload</title>
-  <meta name="description" content="用 Bdownload 在 Windows 电脑上下载哔哩哔哩视频。复制 BV 号、b23.tv 短链或视频网址，选择画质和分 P，保存为本地 MP4。含安装包、免安装便携版和批量下载步骤。">
+  <meta name="description" content="用 Bdownload 在 Windows 电脑上下载哔哩哔哩视频。粘贴 BV 号或链接，选择画质和分 P，自动合并为 MP4，可选保留 ASS 弹幕。也能单独提取 M4A 音频或静音画面。">
   <link rel="canonical" href="https://rosystorm.github.io/Bdownload/">
   <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
   <meta name="theme-color" content="#0a193b">
@@ -12,7 +12,7 @@
   <meta property="og:locale" content="zh_CN">
   <meta property="og:site_name" content="Bdownload">
   <meta property="og:title" content="怎么下载B站视频到电脑？用 Bdownload 保存为 MP4">
-  <meta property="og:description" content="从粘贴 BV 号到离线播放，图解 Windows 上的画质选择、分 P 和批量下载。">
+  <meta property="og:description" content="图解如何粘贴 BV 号、批量下载分 P、单独提取声音或画面，以及离线看弹幕。">
   <meta property="og:url" content="https://rosystorm.github.io/Bdownload/">
   <meta property="og:image" content="https://rosystorm.github.io/Bdownload/assets/share.png">
   <meta property="og:image:width" content="1200">
@@ -61,7 +61,7 @@
           <h1>怎么下载B站视频<br>并保存为 <em>MP4</em>？</h1>
           <p>在电脑上打开 Bdownload，粘贴哔哩哔哩视频链接或 BV 号。选好画质，点击「开始下载」，就能在本地离线播放。</p>
           <div class="downloads">
-            <a class="primary" href="https://github.com/RosyStorm/Bdownload/releases/download/v1.4.1/Bdownload-Setup-1.4.1-x64.exe">
+            <a class="primary" href="https://github.com/RosyStorm/Bdownload/releases/download/v1.5.0/Bdownload-Setup-1.5.0-x64.exe">
               <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M10 2v10m-4-4 4 4 4-4M3 12v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/>
               </svg>
@@ -70,7 +70,7 @@
             <a href="https://github.com/RosyStorm/Bdownload/releases/latest/download/Bdownload-win-x64.zip">免安装版 <small>ZIP</small></a>
           </div>
           <div class="release">
-            安装版 v1.4.1 · 未签名
+            安装版 v1.5.0 · 未签名
             <a href="https://github.com/RosyStorm/Bdownload/releases/latest">查看最新版本与 SHA-256 ↗</a>
           </div>
         </div>
@@ -90,21 +90,22 @@
             <div class="sample"><code id="bv">BV1gE411a7hi</code><button data-copy="bv" hidden>复制 BV 号</button></div>
           </li>
           <li>
-            <h3>粘贴并选择画质</h3>
-            <p>在「视频链接」框按 <kbd>Ctrl</kbd> + <kbd>V</kbd>。第一次建议保留「最高可用」和「当前分 P」。需要换位置，点保存路径旁的「更改」。</p>
+            <h3>粘贴并选择输出方式</h3>
+            <p>在「视频链接」框按 <kbd>Ctrl</kbd> + <kbd>V</kbd>。第一次建议保留「音画合并」「最高可用」和「当前分 P」。想离线观看弹幕，勾选「保留 B 站弹幕（ASS）」。</p>
           </li>
           <li>
             <h3>点击「开始下载」</h3>
-            <p>也可以按 <kbd>Ctrl</kbd> + <kbd>Enter</kbd>。完成后点击「打开目录」找到 MP4，默认保存在 Windows「视频」里的 <code>Bdownload</code> 文件夹。</p>
+            <p>也可以按 <kbd>Ctrl</kbd> + <kbd>Enter</kbd>。等队列显示「已完成」，点击「打开目录」找到 MP4。默认位置是 Windows「视频」里的 <code>Bdownload</code> 文件夹。</p>
           </li>
         </ol>
         <figure>
           <a href="./assets/bilibili-download.png" aria-label="查看 Bdownload 下载设置大图">
-            <img src="./assets/bilibili-download.png" width="1278" height="488" alt="Bdownload 已粘贴视频网址，B 站画质为最高可用，范围为当前分 P，右侧是开始下载按钮">
+            <img src="./assets/bilibili-download.png" width="1278" height="509" alt="Bdownload 下载设置，输出为音画合并，右侧可勾选保留 B 站弹幕，下方可选画质和分 P">
           </a>
           <figcaption>下载设置示例 · 点击图片放大</figcaption>
         </figure>
       </div>
+      <p class="note">只想听声音？把「输出」改为「仅音频」即可保存 M4A。选「仅画面」会得到静音 MP4，选「音画分离」会同时保存静音 MP4 和同名 M4A。</p>
     </section>
     <section class="wrap" id="batch">
       <h2>怎么批量下载，或只保存其中一集？</h2>
@@ -123,16 +124,25 @@
     <section class="wrap" id="faq">
       <h2>常见问题</h2>
       <details>
+        <summary>视频和音频分开了，怎么合并成一个 MP4？</summary>
+        <p>选「音画合并」后重新添加链接。B 站有时会分开传输画面和声音，请保留下载中的临时文件。Bdownload 会用 FFmpeg 自动合并并检查成品，尽量保留原始音视频流，格式不兼容时再转码。若合并失败，请检查磁盘空间和 <code>tools</code> 文件夹。原片没有音轨时无法补出声音。</p>
+      </details>
+      <details>
+        <summary>下载后怎么看弹幕？为什么有些弹幕没保存？</summary>
+        <p>勾选「保留 B 站弹幕（ASS）」后，程序会为每个有可用弹幕的分 P 另存同名 <code>.ass</code> 文件。把它和 MP4 放在一起，用支持 ASS 的播放器播放。如果没有自动显示，请在字幕菜单里手动加载该文件。</p>
+        <p>程序只能保存公开接口提供的滚动、固定和逆向弹幕（模式 1–6），数量可能少于网页显示的总数。获取失败时，队列会提示，视频仍会保留。</p>
+      </details>
+      <details>
+        <summary>只下载音频或画面，能节省流量吗？</summary>
+        <p>B 站有独立音轨或视频流时，程序会尽量只下载需要的部分。抖音、小红书和微信视频号会先下载公开 MP4，再在本机提取，完成后只保留所选成品。「仅音频」需要原片有音轨，画质、优先无水印和弹幕选项都会停用。</p>
+      </details>
+      <details>
         <summary>为什么选了 1080P，下载到的却是 720P？</summary>
         <p>画质选项表示偏好。程序不读取浏览器登录状态，能下载的画质取决于视频公开提供的播放源。指定画质不可用时，程序优先选择不高于目标的版本。</p>
       </details>
       <details>
         <summary>分享短链无法识别，怎么办？</summary>
         <p>请先在浏览器中打开短链，确认无需登录就能正常播放，然后复制跳转后的完整播放页网址或 BV 号。遇到限流时稍后再试。直播、付费内容和需要验证的视频不在支持范围内。</p>
-      </details>
-      <details>
-        <summary>音频和视频要自己合并吗？</summary>
-        <p>不用。Bdownload 会调用随附的 FFmpeg 合并分开的音视频流，再检查 MP4。若合并失败，先检查磁盘剩余空间和 <code>tools</code> 文件夹是否完整。原视频没有音轨时无法补出声音。</p>
       </details>
       <details>
         <summary>下载中断后怎么继续？文件会过期吗？</summary>

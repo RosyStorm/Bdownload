@@ -28,7 +28,7 @@ internal sealed record Preferences(string Folder, int Quality, List<HistoryItem>
             {
                 saved.History.RemoveAll(entry => entry?.Request == null || !ValidFolder(entry.Request.Folder) ||
                     string.IsNullOrWhiteSpace(entry.Request.Link) || !ValidLink(entry.Request.Link) ||
-                    !Enum.IsDefined(entry.Stage) || string.IsNullOrWhiteSpace(entry.Title));
+                    !Enum.IsDefined(entry.Request.Mode) || !Enum.IsDefined(entry.Stage) || string.IsNullOrWhiteSpace(entry.Title));
                 return saved;
             }
         }
@@ -55,6 +55,7 @@ internal sealed record Preferences(string Folder, int Quality, List<HistoryItem>
 
 internal sealed class DownloadItem : INotifyPropertyChanged
 {
+    private int _danmakuSaved;
     public DownloadRequest Request { get; private set; }
     public bool IsWeChat => BiliLinks.IsWeChat(Request.Link);
     public bool IsDouyin => BiliLinks.IsDouyin(Request.Link);
@@ -68,7 +69,9 @@ internal sealed class DownloadItem : INotifyPropertyChanged
     public bool IsRunning => State == Stage.Running;
     public bool CanRetry => State is Stage.Failed or Stage.Stopped;
     public bool Completed => State == Stage.Complete;
-    public bool SingleFile => Completed && Count == 1;
+    public bool SingleFile => Completed && Count == 1 && Request.Mode != OutputMode.Separate;
+    public bool IsAudioOnly => Request.Mode == OutputMode.AudioOnly;
+    public bool CanEdit => Completed && !IsAudioOnly;
     public bool CanCancel => State is Stage.Waiting or Stage.Running;
     public string RetryLabel => State == Stage.Stopped ? "继续" : "重试";
     public string Badge => State switch
@@ -82,8 +85,16 @@ internal sealed class DownloadItem : INotifyPropertyChanged
     };
     public double Percent { get; private set; }
     public bool Indeterminate { get; private set; }
-    public string Tooltip => $"{Title}\n{Detail}\n{(IsXiaohongshu ? Request.Link.Split('?')[0] : Request.Link)}\n{FilePath ?? Request.Folder}";
-    public string OpenLabel => Count > 1 ? "打开目录" : "播放";
+    public string OutputLabel => Request.Mode switch
+    {
+        OutputMode.AudioOnly => "仅音频",
+        OutputMode.VideoOnly => "仅画面",
+        OutputMode.Separate => "音画分离",
+        _ => "音画合并"
+    };
+    public string Tooltip => $"{Title}\n{OutputLabel}{(Request.KeepDanmaku ? " · 已选保留弹幕" : "")}\n{Detail}\n" +
+        $"{(IsXiaohongshu ? Request.Link.Split('?')[0] : Request.Link)}\n{(SingleFile ? FilePath : Request.Folder)}";
+    public string OpenLabel => !SingleFile ? "打开目录" : IsAudioOnly ? "播放音频" : "播放";
     public event PropertyChangedEventHandler? PropertyChanged;
     private void Changed() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
 
@@ -115,8 +126,9 @@ internal sealed class DownloadItem : INotifyPropertyChanged
     {
         FilePath = null;
         Count = 0;
+        _danmakuSaved = 0;
         State = Stage.Waiting;
-        var quality = Request.Quality == 0 ? "最高可用" : Request.Quality + "P";
+        var quality = IsAudioOnly ? "B 站" : Request.Quality == 0 ? "最高可用" : Request.Quality + "P";
         Detail = IsXiaohongshu ? "小红书  ·  等待下载" : IsDouyin ? "抖音  ·  等待下载" : IsWeChat ? "微信视频号  ·  等待下载" :
             quality + (Request.AllParts ? "  ·  全部分 P" : "  ·  当前分 P") + "  ·  等待下载";
         Changed();
@@ -143,7 +155,12 @@ internal sealed class DownloadItem : INotifyPropertyChanged
         Detail = transfer.Detail;
         Percent = transfer.Percent ?? 0;
         Indeterminate = transfer.Percent == null;
-        if (transfer.File != null) { Count++; FilePath = transfer.File; }
+        if (transfer.File != null)
+        {
+            Count++;
+            FilePath = transfer.File;
+            if (transfer.DanmakuSaved == true) _danmakuSaved++;
+        }
         Changed();
     }
 
@@ -154,6 +171,13 @@ internal sealed class DownloadItem : INotifyPropertyChanged
     public void Finish()
     {
         if (Count == 0) { Fail("未检测到下载文件，请重试。"); return; }
-        Set(Stage.Complete, Count > 1 ? $"已完成 {Count} 个 MP4 文件  ·  {Request.Folder}" : Detail);
+        string unit = Request.Mode switch
+        {
+            OutputMode.Separate => "组 MP4 + M4A",
+            OutputMode.AudioOnly => "个 M4A 文件",
+            _ => "个 MP4 文件"
+        };
+        string comments = Request.KeepDanmaku ? $"  ·  弹幕 {_danmakuSaved}/{Count}" : "";
+        Set(Stage.Complete, Count > 1 ? $"已完成 {Count} {unit}{comments}  ·  {Request.Folder}" : Detail);
     }
 }

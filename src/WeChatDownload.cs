@@ -22,7 +22,7 @@ internal sealed partial class DownloadEngine
             Timeout = TimeSpan.FromSeconds(45),
             MaxResponseContentBufferSize = 2 * 1024 * 1024
         };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Bdownload/1.4");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Bdownload/1.5");
         string id = request.Link.Split('/')[^1];
         string source = "微信视频号";
         try
@@ -35,7 +35,7 @@ internal sealed partial class DownloadEngine
             string prefix = request.NoWatermark ? "视频号（播放版） " : "视频号 ";
             if (request.NoWatermark) title = "【播放版】" + title;
             var path = Path.Combine(request.Folder, prefix + SafeTitle(shortTitle) + " - " + id + ".mp4");
-            if (await ReportExistingAsync(path, title, progress, token)) return;
+            if (await ReportExistingAsync(path, title, progress, token, request.Mode)) return;
 
             var url = post.MediaUrl;
             if (string.IsNullOrEmpty(url))
@@ -55,7 +55,7 @@ internal sealed partial class DownloadEngine
             source = "腾讯视频服务器";
             using var message = new HttpRequestMessage(HttpMethod.Get, media) { Headers = { Referrer = new Uri(Channels + "/") } };
             using var result = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, token);
-            await SaveDirectAsync(result, path, title, "微信视频号", progress, token);
+            await SaveDirectAsync(result, path, title, "微信视频号", progress, token, request.Mode);
         }
         catch (HttpRequestException) { throw new InvalidDataException($"无法连接{source}，请检查网络后重试。"); }
         catch (JsonException) { throw new InvalidDataException($"{source}返回的数据格式异常，请稍后重试。"); }

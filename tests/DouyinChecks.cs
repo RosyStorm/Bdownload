@@ -161,6 +161,24 @@ internal static class DouyinChecks
         await new DownloadEngine(tools, cleanRetry).DownloadAsync(cleanRequest, cleanRetry, token);
         Check(cleanRetry.Complete && cleanRetry.Saved?.File == cleanPath &&
             Directory.EnumerateFiles(request.Folder).Count() == 2, "A retry must reuse the clean file only");
+
+        // Direct platforms deliver one MP4. Export locally and reuse only the requested variant.
+        foreach (var mode in new[] { OutputMode.AudioOnly, OutputMode.VideoOnly, OutputMode.Separate })
+        {
+            var export = request with { Mode = mode, Folder = Path.Combine(root, mode.ToString()) };
+            using var download = new Script((Share, Page()), (Play, Video(sample)));
+            await new DownloadEngine(tools, download).DownloadAsync(export, download, token);
+            string file = download.Saved!.File!;
+            Check(download.Complete && DownloadEngine.IsOutputFile(export.Folder, file, mode) &&
+                Directory.EnumerateFiles(export.Folder).Count() == (mode == OutputMode.Separate ? 2 : 1),
+                "Direct export left extra files or used the wrong extension");
+            if (mode != OutputMode.AudioOnly)
+                Check(!(await new DownloadEngine(tools).ProbeAsync(file, token)).HasAudio, "Expected silent video");
+            if (mode == OutputMode.Separate) Check(File.Exists(Path.ChangeExtension(file, ".m4a")), "Missing audio");
+            using var repeat = new Script((Share, Page()));
+            await new DownloadEngine(tools, repeat).DownloadAsync(export, repeat, token);
+            Check(repeat.Complete && repeat.Saved?.File == file, "Direct export retry fetched media again");
+        }
     }
 
     private static bool Empty(string folder) => !Directory.Exists(folder) ||

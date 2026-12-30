@@ -91,12 +91,23 @@
                 </Border>
                 <TextBlock x:Name="Notice" Margin="0,9,0,0" Visibility="Collapsed" Foreground="#B64332"
                            TextWrapping="Wrap" FontSize="13" MaxHeight="42" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                <StackPanel Orientation="Horizontal" Margin="0,13,0,0">
-                    <CheckBox x:Name="NoWatermark" Content="优先无水印" FontSize="13" Foreground="#344762"
+                <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                    <TextBlock Text="输出" VerticalAlignment="Center" Margin="0,0,11,0"/>
+                    <ComboBox x:Name="Output" Width="204" SelectedIndex="0" AutomationProperties.Name="输出方式"
+                              ToolTip="默认把画面和声音存成一个 MP4。选择分离时，同一目录会生成同名 MP4 和 M4A。">
+                        <ComboBoxItem Content="音画合并 · MP4"/>
+                        <ComboBoxItem Content="仅音频 · M4A"/>
+                        <ComboBoxItem Content="仅画面 · 静音 MP4"/>
+                        <ComboBoxItem Content="音画分离 · MP4 + M4A"/>
+                    </ComboBox>
+                    <Rectangle Width="1" Height="18" Fill="#DCE4EE" Margin="22,0"/>
+                    <CheckBox x:Name="NoWatermark" Content="优先无水印" FontSize="13" Foreground="#344762" VerticalAlignment="Center"
                               Cursor="Hand" Padding="6,0,0,0" VerticalContentAlignment="Center" IsChecked="False"
                               ToolTip="适用于四个平台。抖音请求无水印版，其他平台优先使用未标注水印的播放源。重试保留原选择。"/>
-                    <TextBlock Text="适用于全部平台。画面仍有固定水印时，可在下载后框选去除。" FontSize="12"
-                               Foreground="{StaticResource Muted}" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                    <CheckBox x:Name="KeepDanmaku" Content="保留 B 站弹幕（ASS）" FontSize="13" Foreground="#344762"
+                              Cursor="Hand" Padding="6,0,0,0" Margin="23,0,0,0" VerticalAlignment="Center"
+                              VerticalContentAlignment="Center" IsChecked="False"
+                              ToolTip="仅对 B 站视频生效。每个分 P 的弹幕保存在同名 .ass 文件中，可用支持 ASS 的播放器加载或关闭。"/>
                 </StackPanel>
                 <StackPanel x:Name="ResolverPanel" Orientation="Horizontal" Margin="0,10,0,0">
                     <CheckBox x:Name="Resolver" Content="允许视频号第三方解析" FontSize="13" Foreground="#344762"
@@ -105,7 +116,7 @@
                     <TextBlock Text="仅向 ynvan.com 提交视频号短链，不发送账号信息" FontSize="12"
                                Foreground="{StaticResource Muted}" Margin="12,0,0,0" VerticalAlignment="Center"/>
                 </StackPanel>
-                <Grid Margin="0,17,0,17">
+                <Grid Margin="0,12,0,14">
                     <StackPanel x:Name="BiliOptions" Orientation="Horizontal">
                         <TextBlock Text="B 站画质" VerticalAlignment="Center" Margin="0,0,11,0"/>
                         <ComboBox x:Name="Quality" AutomationProperties.Name="优先画质" ToolTip="以公开可用的画质为准">
@@ -133,7 +144,7 @@
                         <Border x:Name="WeChatOptions" Padding="10,6" CornerRadius="7" Background="#E6F8F0">
                             <TextBlock Text="微信视频号" Foreground="#06835A" FontWeight="SemiBold" FontSize="13"/>
                         </Border>
-                        <TextBlock Text="MP4  ·  按网页提供的画质保存" VerticalAlignment="Center" Margin="12,0,0,0"
+                        <TextBlock x:Name="DirectHint" Text="画质以网页提供的版本为准" VerticalAlignment="Center" Margin="12,0,0,0"
                                    Foreground="{StaticResource Muted}" FontSize="13"/>
                     </StackPanel>
                     <Button x:Name="StartButton" Style="{StaticResource Primary}" HorizontalAlignment="Right"
@@ -201,7 +212,7 @@
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
                         </Canvas>
                         <TextBlock Text="还没有下载任务" Foreground="#344762" FontWeight="SemiBold" FontSize="16" Margin="0,13,0,6" HorizontalAlignment="Center"/>
-                        <TextBlock Text="下载完成后，视频会以 MP4 格式保存在本地" Foreground="{StaticResource Muted}" FontSize="13" HorizontalAlignment="Center"/>
+                        <TextBlock x:Name="OutputHint" Text="默认将画面和声音合并为一个 MP4 文件" Foreground="{StaticResource Muted}" FontSize="13" HorizontalAlignment="Center"/>
                     </StackPanel>
                 </Viewbox>
                 <ListBox x:Name="Queue" BorderThickness="0" Margin="4,6" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -230,13 +241,22 @@
                                 </Grid.ColumnDefinitions>
                                 <Border Background="#EBF3FF" Width="42" Height="42" CornerRadius="10" VerticalAlignment="Center" Margin="0,0,14,0">
                                     <Grid Width="22" Height="22">
-                                        <Path Data="M4,3 H18 Q21,3 21,6 V16 Q21,19 18,19 H4 Q1,19 1,16 V6 Q1,3 4,3Z"
+                                        <Path x:Name="VideoIcon" Data="M4,3 H18 Q21,3 21,6 V16 Q21,19 18,19 H4 Q1,19 1,16 V6 Q1,3 4,3Z"
                                               Stroke="{StaticResource Blue}" StrokeThickness="1.5"/>
-                                        <Path Data="M9,7 L15,11 9,15 Z" Fill="{StaticResource Blue}"/>
+                                        <Path x:Name="PlayIcon" Data="M9,7 L15,11 9,15 Z" Fill="{StaticResource Blue}"/>
+                                        <Path x:Name="AudioIcon" Data="M2,9 V13 M6.5,5 V17 M11,2 V20 M15.5,6 V16 M20,9 V13"
+                                              Stroke="{StaticResource Blue}" StrokeThickness="2" StrokeStartLineCap="Round"
+                                              StrokeEndLineCap="Round" Visibility="Collapsed"/>
                                     </Grid>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" ToolTip="{Binding Tooltip}" Margin="0,0,14,0">
-                                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" Foreground="{StaticResource Ink}" FontSize="14"/>
+                                    <DockPanel>
+                                        <Border Background="#EDF4FF" CornerRadius="4" Padding="6,2" Margin="0,0,8,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding OutputLabel}" Foreground="#285EB0" FontSize="12"/>
+                                        </Border>
+                                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                                   FontWeight="SemiBold" Foreground="{StaticResource Ink}" FontSize="14"/>
+                                    </DockPanel>
                                     <ProgressBar Value="{Binding Percent, Mode=OneWay}" IsIndeterminate="{Binding Indeterminate}" Height="4" Margin="0,8,0,2"
                                                  Foreground="#277AFE" Background="#E9F0FB" BorderThickness="0"
                                                  Visibility="{Binding IsRunning, Converter={StaticResource BoolVis}}"/>
@@ -248,8 +268,8 @@
                                     <Button Content="{Binding RetryLabel}" Click="RetryClick" Foreground="{StaticResource Blue}" Background="#F0F6FF" Visibility="{Binding CanRetry, Converter={StaticResource BoolVis}}"/>
                                     <Button Content="{Binding OpenLabel}" Click="OpenItem" Foreground="{StaticResource Blue}" Background="#F0F6FF" Visibility="{Binding Completed, Converter={StaticResource BoolVis}}"/>
                                     <Button Content="去水印" Click="EditItem" ToolTip="框选固定标识并另存一份 MP4"
-                                            Foreground="{StaticResource Blue}" Margin="4,0,0,0" Visibility="{Binding Completed, Converter={StaticResource BoolVis}}"/>
-                                    <Button Click="OpenOriginalFolder" ToolTip="打开此视频的保存目录" Padding="6" Margin="6,0,0,0" AutomationProperties.Name="打开此视频的保存目录"
+                                            Foreground="{StaticResource Blue}" Margin="4,0,0,0" Visibility="{Binding CanEdit, Converter={StaticResource BoolVis}}"/>
+                                    <Button Click="OpenOriginalFolder" ToolTip="打开此任务的保存目录" Padding="6" Margin="6,0,0,0" AutomationProperties.Name="打开此任务的保存目录"
                                             Visibility="{Binding SingleFile, Converter={StaticResource BoolVis}}">
                                         <Path Style="{StaticResource Icon}" Data="{StaticResource FolderShape}"/>
                                     </Button>
@@ -259,6 +279,11 @@
                                 </StackPanel>
                             </Grid>
                             <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsAudioOnly}" Value="True">
+                                    <Setter TargetName="VideoIcon" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="PlayIcon" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="AudioIcon" Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
                                 <DataTrigger Binding="{Binding IsActive}" Value="True">
                                     <Setter TargetName="Remove" Property="Visibility" Value="Collapsed"/>
                                     <Setter TargetName="Badge" Property="Foreground" Value="{StaticResource Blue}"/>

@@ -30,11 +30,19 @@ internal static class EngineChecks
         Check(single.Contains("--no-playlist") && !single.Contains("--yes-playlist"), "Single part");
         Check(all.Contains("--yes-playlist") && !all.Contains("--playlist-items"), "All parts");
         Check(single[^2] == "--" && single[^1] == page, "Pass URL as one positional argument");
-        Check(single.Contains("home:" + folder) && single.Contains("temp:" + temp), "Separate partial files");
+        Check(single.Contains("home:" + temp) && single.Contains("temp:" + temp) && !single.Contains("home:" + folder),
+            "Never let the downloader publish individual tracks directly");
         Check(single.Contains("--no-overwrites") && single.Contains("--continue"), "Protect existing files");
         Check(single.Contains("--ignore-config") && single.Contains("--no-plugin-dirs"), "Ignore external configuration");
         Check(Option(single, "-S").StartsWith("res:480,") && Option(all, "-S").StartsWith("res,"), "Quality cap");
-        Check(Option(single, "--merge-output-format") == "mp4" && Option(single, "--remux-video") == "mp4", "MP4 output");
+        Check(single.Contains("--abort-on-error") && Option(single, "-f") == "bv*,ba/b[acodec!=none]" &&
+            single.Any(x => x.StartsWith("after_video:BD_END ")) && !single.Contains("--list-subs"),
+            "Process all required streams together after each successful part");
+        var sound = DownloadEngine.Arguments(request with { Mode = OutputMode.AudioOnly }, page, tools, temp).ToList();
+        var picture = DownloadEngine.Arguments(request with { Mode = OutputMode.VideoOnly, KeepDanmaku = true },
+            page, tools, temp).ToList();
+        Check(Option(sound, "-f") == "ba/b[acodec!=none]" && !sound.Contains("--remux-video"), "Audio preference");
+        Check(Option(picture, "-f") == "bv*" && picture.Contains("--list-subs"), "Picture with comment metadata");
 
         var video = DownloadEngine.ParseProgress("avc1|524288|2097152|1024|65|downloading");
         Check(video.Percent == 25 && video.Text.Contains("视频") && video.Text.Contains("KB/s")

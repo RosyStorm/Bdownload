@@ -38,7 +38,7 @@ internal sealed partial class DownloadEngine
             string shortTitle = post.Title.Split('#', 2)[0].TrimEnd(' ', '·');
             var prefix = clean ? "抖音（无水印）" : "抖音";
             var path = Path.Combine(request.Folder, $"{prefix} {SafeTitle(shortTitle)} - {id}.mp4");
-            if (await ReportExistingAsync(path, title, progress, token, post.Seconds)) return;
+            if (await ReportExistingAsync(path, title, progress, token, request.Mode, post.Seconds)) return;
 
             var uri = post.Media;
             for (int hop = 0; hop < 5; hop++)
@@ -56,7 +56,7 @@ internal sealed partial class DownloadEngine
                 }
                 if (clean && !IsVideoResponse(video))
                     throw new InvalidDataException(NoCleanStream);
-                await SaveDirectAsync(video, path, title, "抖音", progress, token, post.Seconds);
+                await SaveDirectAsync(video, path, title, "抖音", progress, token, request.Mode, post.Seconds);
                 return;
             }
             throw new InvalidDataException("抖音视频地址跳转次数过多，请稍后重试。");

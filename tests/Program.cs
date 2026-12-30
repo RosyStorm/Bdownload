@@ -44,6 +44,8 @@ internal static class Program
                 Directory.CreateDirectory(root);
                 LinkChecks.Run();
                 await EngineChecks.RunAsync(tools, root, args.Contains("--online"));
+                await DanmakuChecks.RunAsync(root);
+                await MediaChecks.RunAsync(tools, root, args.Contains("--online"));
                 await WeChatChecks.RunAsync(tools, root);
                 await DouyinChecks.RunAsync(tools, root);
                 await XiaohongshuChecks.RunAsync(tools, root);
@@ -167,7 +169,9 @@ internal static class Program
         var window = OpenWindow();
         await Capture(window, "empty");
         Check(window.Quality.SelectedIndex == 4 && window.Empty.IsVisible && window.ResolverPanel.IsVisible &&
-            window.NoWatermark.IsVisible && window.NoWatermark.IsChecked == false, "Default form");
+            window.NoWatermark.IsVisible && window.NoWatermark.IsChecked == false &&
+            window.Output.SelectedIndex == (int)OutputMode.Merged && window.KeepDanmaku.IsVisible &&
+            window.KeepDanmaku.IsChecked == false, "Default form");
         const string note = "https://www.xiaohongshu.com/explore/0123456789abcdef01234567?xsec_token=MockAccess";
         window.Links.Text = note;
         Check(window.XiaohongshuOptions.IsVisible && !window.DouyinOptions.IsVisible && !window.BiliOptions.IsVisible &&
@@ -184,14 +188,17 @@ internal static class Program
             "No resolver for Douyin and Xiaohongshu");
         window.Links.AppendText("\r\nhttps://weixin.qq.com/sph/MockShare1");
         Check(window.DouyinOptions.IsVisible && window.XiaohongshuOptions.IsVisible && window.WeChatOptions.IsVisible &&
-            window.ResolverPanel.IsVisible && window.NoWatermark.IsVisible, "Show all direct platforms");
+            window.ResolverPanel.IsVisible && window.NoWatermark.IsVisible && !window.KeepDanmaku.IsVisible,
+            "Show all direct platforms without Bilibili options");
         window.Links.AppendText("\r\n" + link);
         Check(window.BiliOptions.IsVisible && !window.DirectOptions.IsVisible && window.NoWatermark.IsVisible &&
             window.ResolverPanel.IsVisible, "Keep Bilibili and WeChat options for mixed queues");
         var links = BiliLinks.Parse(window.Links.Text);
         var originals = links.Select(window.RequestFor).ToArray();
-        Check(originals.Length == 4 && originals.All(r => !r.NoWatermark && !r.AllowPublicResolver),
+        Check(originals.Length == 4 && originals.All(r => !r.NoWatermark && !r.AllowPublicResolver &&
+            r.Mode == OutputMode.Merged && !r.KeepDanmaku),
             "Original videos without third-party resolution must remain the default on all platforms");
+        TestOutputChoices(window, originals, settings);
         window.NoWatermark.IsChecked = true;
         window.Resolver.IsChecked = true;
         var mixed = links.Select(window.RequestFor).ToArray();
@@ -264,6 +271,60 @@ internal static class Program
             Check(window.Items.Count == 0 && File.Exists(item.FilePath), "Clear history must leave the file intact");
         }
         window.Close();
+    }
+
+    private static void TestOutputChoices(MainWindow window, DownloadRequest[] originals, string settings)
+    {
+        Check(window.KeepDanmaku.IsVisible && window.Output.Items.Count == 4, "Mixed queue output options");
+        window.KeepDanmaku.IsChecked = true;
+        window.NoWatermark.IsChecked = true;
+        window.Parts.SelectedIndex = 1;
+        var folder = originals[^1].Folder;
+        var history = new List<HistoryItem>();
+        foreach (var mode in Enum.GetValues<OutputMode>())
+        {
+            window.Output.SelectedIndex = (int)mode;
+            var video = mode != OutputMode.AudioOnly;
+            Check(window.KeepDanmaku.IsEnabled == video && window.NoWatermark.IsEnabled == video &&
+                window.Quality.IsEnabled == video && window.Parts.IsEnabled, "Video-only controls in audio mode");
+            var requests = originals.Select(r => window.RequestFor(r.Link)).ToArray();
+            Check(requests.All(r => r.Mode == mode && r.NoWatermark == video) &&
+                requests.Take(3).All(r => !r.KeepDanmaku && !r.AllParts) && requests[^1].AllParts &&
+                requests[^1].KeepDanmaku == video, "Only Bilibili video tasks should request comments");
+            var item = new DownloadItem(requests[^1]);
+            history.Add(item.Snapshot());
+            item.Start();
+            string filename = Path.Combine(folder, video ? "test.mp4" : "test.m4a");
+            item.Update(new("测试", "已保存", 100, filename, DanmakuSaved: video));
+            item.Finish();
+            Check(item.Completed && item.CanEdit == video && item.IsAudioOnly == !video &&
+                item.SingleFile == (mode != OutputMode.Separate) &&
+                item.OpenLabel == (mode == OutputMode.Separate ? "打开目录" : video ? "播放" : "播放音频"),
+                "Play and edit controls must match the output");
+            item.Reset();
+            item.Start();
+            item.Update(new("P1", "已保存", 100, filename, DanmakuSaved: video));
+            item.Update(new("P2", "已保存", 100, filename, DanmakuSaved: false));
+            item.Finish();
+            Check(!item.SingleFile && item.OpenLabel == "打开目录" && item.Detail.Contains("弹幕 1/2") == video &&
+                item.Detail.Contains("M4A") == (mode is OutputMode.Separate or OutputMode.AudioOnly),
+                "Multi-part summary and comments saved count");
+        }
+        new Preferences(folder, 480, history).Save(settings);
+        var restored = Preferences.Read(settings).History.Select(h => new DownloadItem(h)).ToArray();
+        Check(restored.Length == history.Count && restored.All(i => i.CanRetry), "Interrupted output history");
+        foreach (var item in restored) item.Reset();
+        Check(restored.Select(i => i.Request).SequenceEqual(history.Select(h => h.Request)),
+            "Retry must preserve the exact mode and comments choice");
+        var legacy = new { Link = originals[^1].Link, Folder = folder, Quality = 480, AllParts = false, DouyinNoWatermark = true };
+        File.WriteAllText(settings, JsonSerializer.Serialize(new { Folder = folder, Quality = 480,
+            History = new[] { new { Request = legacy, Stage = Stage.Stopped, Title = "旧版记录", Detail = "已停止" } } }));
+        Check(Preferences.Read(settings).History.Single().Request == (originals[^1] with { NoWatermark = true }),
+            "Old settings should restore a merged MP4 with no comments");
+        window.Output.SelectedIndex = (int)OutputMode.Merged;
+        window.Parts.SelectedIndex = 0;
+        window.KeepDanmaku.IsChecked = false;
+        window.NoWatermark.IsChecked = false;
     }
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
