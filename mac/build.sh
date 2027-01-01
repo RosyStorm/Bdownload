@@ -55,7 +55,7 @@ python3 mac/notices.py mac/obj/project.assets.json "$licenses/packages"
 chmod 755 "$bin/Bdownload" "$tools/"*
 for f in "$bin/Bdownload" "$bin/"*.dylib "$tools/"*; do
     [ -f "$f" ] || continue
-    lipo -verify_arch "$cpu" "$f"
+    lipo "$f" -verify_arch "$cpu"
     codesign --verify --strict "$f" 2>/dev/null || codesign --force --timestamp=none --sign - "$f"
 done
 "$tools/yt-dlp" --version
