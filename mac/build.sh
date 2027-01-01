@@ -26,7 +26,7 @@ app="$work/image/Bdownload.app/Contents"
 bin="$app/MacOS"
 tools="$app/Helpers"
 licenses="$app/Resources/licenses"
-mkdir -p "$bin" "$tools" "$licenses" "$work/Bdownload.iconset"
+mkdir -p "$tools" "$licenses" "$work/Bdownload.iconset"
 
 fetch() {
     curl --proto '=https' --proto-redir '=https' --fail --show-error --silent --location \
@@ -39,8 +39,11 @@ tar -xf "$work/ffmpeg.tar.xz" -C "$tools" ffmpeg ffprobe
 fetch 'https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_macos' \
     "$tools/yt-dlp" 1f5896e8d8f6a29c97ce1b9831923284cbe852d086a52b9d7286065e5bbed619
 
+# The SDK tries to sign incomplete .app trees. Stage the host separately, then
+# sign the completed bundle once the libraries, metadata and resources are final.
 dotnet publish mac/Bdownload.Mac.csproj -c Release -r "$rid" --self-contained true \
-    -p:PublishSingleFile=true --disable-build-servers -o "$bin"
+    -p:PublishSingleFile=true -p:EnableMacOSCodeSign=false --disable-build-servers -o "$work/native"
+mv "$work/native" "$bin"
 sed "s/@VERSION@/$version/g" mac/Info.plist > "$app/Info.plist"
 plutil -lint "$app/Info.plist"
 swift mac/icon.swift "$work/Bdownload.iconset"
