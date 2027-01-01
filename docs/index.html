@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>怎么下载B站视频到电脑？批量保存为 MP4 的图文教程 | Bdownload</title>
-  <meta name="description" content="用 Bdownload 在 Windows 电脑上下载哔哩哔哩视频。粘贴 BV 号或链接，选择画质和分 P，自动合并为 MP4，可选保留 ASS 弹幕。也能单独提取 M4A 音频或静音画面。">
+  <meta name="description" content="用 Bdownload 在 Windows 或 Mac 上下载哔哩哔哩视频。粘贴 BV 号或链接，选择画质和分 P，自动合并为 MP4，可选保留 ASS 弹幕。也能单独提取 M4A 音频或静音画面。">
   <link rel="canonical" href="https://rosystorm.github.io/Bdownload/">
   <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
   <meta name="theme-color" content="#0a193b">
@@ -32,7 +32,7 @@
     "about": {
       "@type": "SoftwareApplication",
       "name": "Bdownload",
-      "operatingSystem": "Windows 10 / 11 x64",
+      "operatingSystem": ["Windows 10 / 11 x64", "macOS"],
       "applicationCategory": "MultimediaApplication",
       "url": "https://github.com/RosyStorm/Bdownload",
       "downloadUrl": "https://github.com/RosyStorm/Bdownload/releases/latest"
@@ -56,21 +56,23 @@
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
               <path d="M0 2.2 6.6 1.3V7.5H0ZM7.6 1.2 16 0V7.5H7.6ZM0 8.5H6.6V14.7L0 13.8ZM7.6 8.5H16V16L7.6 14.8Z"/>
             </svg>
-            Windows 10 / 11 x64
+            Windows 10 / 11 x64 · macOS
           </div>
           <h1>怎么下载B站视频<br>并保存为 <em>MP4</em>？</h1>
           <p>在电脑上打开 Bdownload，粘贴哔哩哔哩视频链接或 BV 号。选好画质，点击「开始下载」，就能在本地离线播放。</p>
           <div class="downloads">
-            <a class="primary" href="https://github.com/RosyStorm/Bdownload/releases/download/v1.5.0/Bdownload-Setup-1.5.0-x64.exe">
+            <a class="primary" href="https://github.com/RosyStorm/Bdownload/releases/download/v1.6.0/Bdownload-Setup-1.6.0-x64.exe">
               <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M10 2v10m-4-4 4 4 4-4M3 12v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/>
               </svg>
-              下载安装版 <small>EXE</small>
+              Windows <small>EXE</small>
             </a>
-            <a href="https://github.com/RosyStorm/Bdownload/releases/latest/download/Bdownload-win-x64.zip">免安装版 <small>ZIP</small></a>
+            <a href="https://github.com/RosyStorm/Bdownload/releases/latest/download/Bdownload-win-x64.zip">Windows 便携 <small>ZIP</small></a>
+            <a href="https://github.com/RosyStorm/Bdownload/releases/download/v1.6.0/Bdownload-1.6.0-osx-arm64.dmg">Mac M 系列 <small>DMG</small></a>
+            <a href="https://github.com/RosyStorm/Bdownload/releases/download/v1.6.0/Bdownload-1.6.0-osx-x64.dmg">Mac Intel <small>DMG</small></a>
           </div>
           <div class="release">
-            安装版 v1.5.0 · 未签名
+            v1.6.0 · Mac 未公证
             <a href="https://github.com/RosyStorm/Bdownload/releases/latest">查看最新版本与 SHA-256 ↗</a>
           </div>
         </div>
@@ -81,7 +83,8 @@
   <main>
     <section class="wrap" id="steps">
       <h2>三步把 B 站视频下载到电脑</h2>
-      <p>安装版按向导安装。免安装版请完整解压 ZIP，再双击 <code>Bdownload.exe</code>，保留旁边的 <code>tools</code> 文件夹。</p>
+      <p><strong>Mac</strong>　在「关于本机」查看芯片，下载 M 系列或 Intel 版本。打开 DMG，把 Bdownload 拖入「应用程序」。Mac 版未经 Apple 公证，请核对 SHA-256 后参考<a href="https://support.apple.com/zh-cn/102445"> Apple 打开应用说明</a>。</p>
+      <p><strong>Windows</strong>　安装版按向导安装。免安装版请完整解压 ZIP，再双击 <code>Bdownload.exe</code>，保留旁边的 <code>tools</code> 文件夹。</p>
       <div class="walkthrough">
         <ol>
           <li>
@@ -91,11 +94,11 @@
           </li>
           <li>
             <h3>粘贴并选择输出方式</h3>
-            <p>在「视频链接」框按 <kbd>Ctrl</kbd> + <kbd>V</kbd>。第一次建议保留「音画合并」「最高可用」和「当前分 P」。想离线观看弹幕，勾选「保留 B 站弹幕（ASS）」。</p>
+            <p>在「视频链接」框按 <kbd>Ctrl</kbd> + <kbd>V</kbd>（Mac 用 ⌘ V）。第一次建议保留「音画合并」「最高可用」和「当前分 P」。想离线观看弹幕，勾选「保留 B 站弹幕（ASS）」。</p>
           </li>
           <li>
             <h3>点击「开始下载」</h3>
-            <p>也可以按 <kbd>Ctrl</kbd> + <kbd>Enter</kbd>。等队列显示「已完成」，点击「打开目录」找到 MP4。默认位置是 Windows「视频」里的 <code>Bdownload</code> 文件夹。</p>
+            <p>也可以按 <kbd>Ctrl</kbd> + <kbd>Enter</kbd>（Mac 用 ⌘ Return）。等队列显示「已完成」，点击「打开目录」找到 MP4。Windows 默认存在「视频」里的 <code>Bdownload</code>，Mac 默认存在 <code>~/Movies/Bdownload</code>。</p>
           </li>
         </ol>
         <figure>
@@ -152,7 +155,7 @@
         <summary>抖音、小红书和微信视频号也能下载吗？</summary>
         <p>可以粘贴公开的视频分享链接或分享文案。小红书仅支持视频笔记。微信视频号的第三方解析选项默认关闭，开启前请阅读<a href="https://github.com/RosyStorm/Bdownload#平台支持">各平台说明和隐私提示</a>。</p>
       </details>
-      <p class="note">仅下载和处理自己的作品或已获授权的公开内容。Bdownload 是独立开发的 Windows 桌面工具，与哔哩哔哩无隶属关系。</p>
+      <p class="note">仅下载和处理自己的作品或已获授权的公开内容。Bdownload 是独立开发的 Windows 和 Mac 桌面工具，与哔哩哔哩无隶属关系。</p>
     </section>
   </main>
   <footer>

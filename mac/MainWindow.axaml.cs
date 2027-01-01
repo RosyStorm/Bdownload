@@ -90,6 +90,7 @@ internal sealed partial class MainWindow : Window
         var text = Links.Text ?? "";
         bool hasText = text.Length > 0;
         EmptyInput.IsVisible = hasText;
+        Placeholder.IsVisible = !hasText;
         bool weChat = false, douyin = false, xhs = false, hasBili = true;
         if (hasText)
         {
@@ -313,7 +314,7 @@ internal sealed partial class MainWindow : Window
             ShowNotice();
             Save();
         }
-        catch (Exception e1) { ShowNotice("无法选择目录。" + e1.Message); }
+        catch (Exception ex) { ShowNotice("无法选择目录。" + ex.Message); }
     }
 
     private void OpenFolder(object? sender, RoutedEventArgs e) => Open(_folder, null);

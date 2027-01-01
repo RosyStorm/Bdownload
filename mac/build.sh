@@ -13,11 +13,13 @@ version=$(dotnet msbuild mac/Bdownload.Mac.csproj -nologo -getProperty:Version)
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Unexpected version $version"; exit 1; }
 mkdir -p mac/out
 out="$PWD/mac/out"
-work=$(mktemp -d "$out/build.XXXXXXXX")
+# Keep the bundle (and especially its /Applications alias) out of MSBuild's file globs.
+scratch=${TMPDIR:-/tmp}
+work=$(mktemp -d "$scratch/Bdownload.XXXXXXXX")
 mount="$work/mounted"
 cleanup() {
     if mount | grep -Fq " on $mount "; then hdiutil detach "$mount" || return; fi
-    [[ "$work" == "$out"/build.* ]] && rm -rf -- "$work"
+    [[ "$work" == "$scratch"/Bdownload.* ]] && rm -rf -- "$work"
 }
 trap cleanup EXIT
 app="$work/image/Bdownload.app/Contents"
@@ -25,7 +27,6 @@ bin="$app/MacOS"
 tools="$app/Helpers"
 licenses="$app/Resources/licenses"
 mkdir -p "$bin" "$tools" "$licenses" "$work/Bdownload.iconset"
-ln -s /Applications "$work/image/Applications"
 
 fetch() {
     curl --proto '=https' --proto-redir '=https' --fail --show-error --silent --location \
@@ -39,12 +40,12 @@ fetch 'https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_maco
     "$tools/yt-dlp" 1f5896e8d8f6a29c97ce1b9831923284cbe852d086a52b9d7286065e5bbed619
 
 dotnet publish mac/Bdownload.Mac.csproj -c Release -r "$rid" --self-contained true \
-    -p:PublishSingleFile=true -o "$bin"
+    -p:PublishSingleFile=true --disable-build-servers -o "$bin"
 sed "s/@VERSION@/$version/g" mac/Info.plist > "$app/Info.plist"
 plutil -lint "$app/Info.plist"
 swift mac/icon.swift "$work/Bdownload.iconset"
 iconutil -c icns "$work/Bdownload.iconset" -o "$app/Resources/Bdownload.icns"
-cp mac/NOTICE.txt tools/licenses/{GPL-3.0,NET-LICENSE,NET-THIRD-PARTY-NOTICES,yt-dlp-LICENSE,yt-dlp-THIRD_PARTY_LICENSES}.txt "$licenses/"
+cp mac/{NOTICE,Avalonia-LICENSE}.txt tools/licenses/{GPL-3.0,NET-LICENSE,NET-THIRD-PARTY-NOTICES,yt-dlp-LICENSE,yt-dlp-THIRD_PARTY_LICENSES}.txt "$licenses/"
 python3 mac/notices.py mac/obj/project.assets.json "$licenses/packages"
 
 # Preserve valid upstream signatures. Sign any unsigned nested code before the bundle.
@@ -61,6 +62,7 @@ codesign --force --timestamp=none --sign - "$work/image/Bdownload.app"
 codesign --verify --deep --strict --verbose=2 "$work/image/Bdownload.app"
 
 image="Bdownload-$version-$rid.dmg"
+ln -s /Applications "$work/image/Applications"
 hdiutil create -fs HFS+ -format UDZO -volname Bdownload -srcfolder "$work/image" "$work/$image"
 hdiutil verify "$work/$image"
 hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$work/$image"
@@ -71,7 +73,14 @@ mkdir -p "$(dirname "$installed")"
 ditto "$mount/Bdownload.app" "$installed"
 hdiutil detach "$mount"
 codesign --verify --deep --strict "$installed"
-"$installed/Contents/MacOS/Bdownload" --smoke-test
+python3 - "$installed/Contents/MacOS/Bdownload" <<'PY'
+import subprocess, sys
+result = subprocess.run([sys.argv[1], "--smoke-test"], stdout=subprocess.PIPE,
+                        text=True, timeout=60, check=True)
+print(result.stdout)
+if "Bdownload macOS UI OK" not in result.stdout:
+    sys.exit("Application closed before GUI checks completed")
+PY
 dotnet run --project mac-tests/MacChecks.csproj -c Release -- "$installed/Contents/Helpers"
 mv "$work/$image" "$out/$image"
 shasum -a 256 "$out/$image"

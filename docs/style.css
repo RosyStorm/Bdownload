@@ -61,7 +61,7 @@ em { color: #6ce3ff; font-style: normal; letter-spacing: -.025em; }
   mask-composite: intersect;
 }
 .art img { width: 214.285714%; transform: translateX(-53.333333%); }
-.downloads { gap: 14px; margin: 29px 0 14px; }
+.downloads { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 430px; gap: 12px; margin: 29px 0 14px; }
 .downloads a {
   justify-content: center;
   gap: 9px;

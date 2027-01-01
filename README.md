@@ -7,6 +7,7 @@
 <p align="center">
   <a href="https://github.com/RosyStorm/Bdownload/releases/latest"><img src="https://img.shields.io/github/v/release/RosyStorm/Bdownload?style=flat&amp;logo=github&amp;label=Release&amp;color=2563EB" width="132" alt="最新版本"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4?style=flat" width="154" alt="Windows 10 / 11 x64">
+  <img src="https://img.shields.io/badge/macOS-M%20series%20%2F%20Intel-263859?style=flat" width="153" alt="macOS M 系列和 Intel">
   <img src="https://img.shields.io/badge/.NET-8.0-6546CC?logo=dotnet&amp;logoColor=white" width="91" alt=".NET 8">
   <a href="https://github.com/RosyStorm/Bdownload/releases"><img src="https://img.shields.io/github/downloads/RosyStorm/Bdownload/total?style=flat&amp;label=Downloads&amp;color=079675" width="108" alt="GitHub 累计下载次数"></a>
 </p>
@@ -14,12 +15,14 @@
 <p align="center">
   <strong>粘贴 BV 号或链接，批量保存 MP4 或 M4A。</strong><br>
   支持哔哩哔哩、抖音、小红书和微信视频号<br>
-  <sub lang="en">Bdownload · Bilibili Video Downloader for Windows</sub>
+  <sub lang="en">Bdownload · Bilibili Video Downloader for Windows and macOS</sub>
 </p>
 
 <p align="center">
-  <a href="https://github.com/RosyStorm/Bdownload/releases/download/v1.5.0/Bdownload-Setup-1.5.0-x64.exe"><img src="./docs/assets/setup.svg" width="160" alt="下载 Windows x64 安装版 EXE"></a>&nbsp;
-  <a href="https://github.com/RosyStorm/Bdownload/releases/latest/download/Bdownload-win-x64.zip"><img src="./docs/assets/portable.svg" width="160" alt="下载免安装便携版 ZIP"></a>
+  <a href="https://github.com/RosyStorm/Bdownload/releases/download/v1.6.0/Bdownload-Setup-1.6.0-x64.exe"><img src="./docs/assets/setup.svg" width="160" alt="下载 Windows x64 安装版 EXE"></a>&nbsp;
+  <a href="https://github.com/RosyStorm/Bdownload/releases/latest/download/Bdownload-win-x64.zip"><img src="./docs/assets/portable.svg" width="160" alt="下载 Windows 免安装便携版 ZIP"></a><br>
+  <a href="https://github.com/RosyStorm/Bdownload/releases/download/v1.6.0/Bdownload-1.6.0-osx-arm64.dmg"><img src="./docs/assets/mac-arm64.svg" width="160" alt="下载 Mac M 系列 DMG"></a>&nbsp;
+  <a href="https://github.com/RosyStorm/Bdownload/releases/download/v1.6.0/Bdownload-1.6.0-osx-x64.dmg"><img src="./docs/assets/mac-x64.svg" width="160" alt="下载 Mac Intel DMG"></a>
 </p>
 
 <p align="center">
@@ -39,30 +42,48 @@
 
 ## 快速开始
 
-两个版本都适用于 **Windows 10 / 11 x64**，已包含运行环境和下载组件。
+所有安装包都已包含运行环境、yt-dlp、FFmpeg 和 FFprobe。两端共用下载核心，支持相同的四个平台、音画输出选项、B 站弹幕和本地去水印。
 
-- **[安装版 EXE](https://github.com/RosyStorm/Bdownload/releases/download/v1.5.0/Bdownload-Setup-1.5.0-x64.exe)**　推荐日常使用。按向导安装，从开始菜单或桌面快捷方式打开。
+### Mac 安装
+
+在苹果菜单  →「关于本机」查看芯片或处理器，选择对应的 DMG。
+
+| 关于本机显示 | 安装包 |
+| --- | --- |
+| Apple M 系列芯片 | **[Mac · Apple 芯片（arm64）](https://github.com/RosyStorm/Bdownload/releases/download/v1.6.0/Bdownload-1.6.0-osx-arm64.dmg)** |
+| Intel 处理器 | **[Mac · Intel（x64）](https://github.com/RosyStorm/Bdownload/releases/download/v1.6.0/Bdownload-1.6.0-osx-x64.dmg)** |
+
+双击 DMG，把 **Bdownload** 拖到 **Applications（应用程序）**，推出磁盘映像后从「应用程序」启动。建议使用 macOS 15 或更新版本。
+
+> [!IMPORTANT]
+> Mac 版采用本地临时签名，未使用 Apple Developer ID 签名，也未经过 Apple 公证。首次打开可能收到系统提示。请先核对[发行页](https://github.com/RosyStorm/Bdownload/releases/latest)上的 SHA-256，确认来源可信后再按 [Apple 官方说明](https://support.apple.com/zh-cn/102445)操作，无需关闭系统安全保护。
+
+### Windows 10 / 11 x64
+
+- **[安装版 EXE](https://github.com/RosyStorm/Bdownload/releases/download/v1.6.0/Bdownload-Setup-1.6.0-x64.exe)**　推荐日常使用。按向导安装，从开始菜单或桌面快捷方式打开。
 - **[便携版 ZIP](https://github.com/RosyStorm/Bdownload/releases/latest/download/Bdownload-win-x64.zip)**　解压整个压缩包，双击 `Bdownload.exe`，保留旁边的 `tools` 文件夹。
 
 ### 怎么下载B站视频到电脑？
 
 第一次用可以复制 `BV1gE411a7hi`，跟着[图文教程](https://rosystorm.github.io/Bdownload/#steps)试试[这段 13 秒的公开素材](https://www.bilibili.com/video/BV1gE411a7hi/)。
 
-1. **粘贴链接**　打开 Bdownload，按 <kbd>Ctrl</kbd> + <kbd>V</kbd> 粘贴分享文案、视频网址或 BV 号。
+1. **粘贴链接**　打开 Bdownload，按 <kbd>Ctrl</kbd> + <kbd>V</kbd>（Mac 用 ⌘ V）粘贴分享文案、视频网址或 BV 号。
 2. **[选择输出方式](#输出与弹幕)**　默认「音画合并」会把当前集保存为一个 MP4。想一起保存弹幕，勾选「保留 B 站弹幕（ASS）」。
-3. **开始下载**　确认画质、分 P 和保存目录，点击「开始下载」或按 <kbd>Ctrl</kbd> + <kbd>Enter</kbd>。完成后点「播放」或「打开目录」。默认位置是 Windows「视频」文件夹下的 `Bdownload`。
+3. **开始下载**　确认画质、分 P 和保存目录，点击「开始下载」或按 <kbd>Ctrl</kbd> + <kbd>Enter</kbd>（Mac 用 ⌘ Return）。完成后点「播放」或「打开目录」。Windows 默认保存到「视频」里的 `Bdownload`，Mac 默认保存到 `~/Movies/Bdownload`。
 
 **想一次下载多个视频？** 四个平台的链接可以混合粘贴，每行一条，每批最多 100 条，自动去重。下载同一视频的全部分 P 时，只需粘贴一条链接并选「全部分 P」。[对照示例选择下载范围 →](https://rosystorm.github.io/Bdownload/#batch)
 
 <details>
 <summary><b>更新、卸载与文件校验</b></summary>
 
-更新前先退出旧版。安装版默认装在 `%LOCALAPPDATA%\Programs\Bdownload`，可从 Windows「已安装的应用」卸载。安装版和便携版共用当前用户的设置和下载记录。卸载不会删除已下载的视频和个人设置。
+更新前先退出旧版。Mac 可在「应用程序」里替换或移除 Bdownload，在终端用 `shasum -a 256 ~/Downloads/Bdownload-*.dmg` 核对安装包。
 
-程序和安装包尚未签名。在下载目录打开 PowerShell，运行下方命令，将输出值与[发行页的 SHA-256](https://github.com/RosyStorm/Bdownload/releases/latest) 核对。
+Windows 安装版默认装在 `%LOCALAPPDATA%\Programs\Bdownload`，可从 Windows「已安装的应用」卸载。安装版和便携版共用当前用户的设置和下载记录。卸载不会删除已下载的视频和个人设置。
+
+Windows 程序和安装包尚未签名。在下载目录打开 PowerShell，运行下方命令，将输出值与[发行页的 SHA-256](https://github.com/RosyStorm/Bdownload/releases/latest) 核对。
 
 ```powershell
-Get-FileHash .\Bdownload-Setup-1.5.0-x64.exe -Algorithm SHA256
+Get-FileHash .\Bdownload-Setup-1.6.0-x64.exe -Algorithm SHA256
 # 如果下载的是便携版，请改用下面这条命令
 Get-FileHash .\Bdownload-win-x64.zip -Algorithm SHA256
 ```
@@ -151,7 +172,7 @@ Get-FileHash .\Bdownload-win-x64.zip -Algorithm SHA256
 
 想直接播放，请选「音画合并」并等队列显示「已完成」。B 站有时会分别传输声音和画面，下载过程中请保留临时文件。程序用 FFmpeg 优先复制原始音视频流，格式不兼容时再转码，并检查成品。
 
-文件名带 `[分离]` 的 MP4 只有画面，声音在同名 M4A 里。要得到带声音的 MP4，请改选「音画合并」并重新添加链接。原片没有音轨时无法补出声音。若合并失败，请检查磁盘空间，并确认程序旁的 `tools` 文件夹完整。
+文件名带 `[分离]` 的 MP4 只有画面，声音在同名 M4A 里。要得到带声音的 MP4，请改选「音画合并」并重新添加链接。原片没有音轨时无法补出声音。若合并失败，请检查磁盘空间，Windows 请确认程序旁的 `tools` 文件夹完整，Mac 请从 DMG 重新复制完整的应用。
 
 </details>
 
@@ -167,7 +188,7 @@ Get-FileHash .\Bdownload-win-x64.zip -Algorithm SHA256
 
 请复制具体视频的播放页或分享链接。首页、个人主页和专栏网址无法定位单条视频。先确认浏览器能直接播放，再复制新链接重试。站点限流或网络超时时可稍后重试。
 
-如果多个公开 B 站视频持续解析失败，可退出程序，从 [yt-dlp 官方发行页](https://github.com/yt-dlp/yt-dlp/releases) 获取适用于 Windows x64 的版本并替换 `tools\yt-dlp.exe`。
+如果多个公开 B 站视频持续解析失败，请先检查是否有新版。Mac 请完整更新应用。Windows 还可退出程序，从 [yt-dlp 官方发行页](https://github.com/yt-dlp/yt-dlp/releases) 获取适用于 Windows x64 的版本并替换 `tools\yt-dlp.exe`。
 
 </details>
 
@@ -178,7 +199,7 @@ Get-FileHash .\Bdownload-win-x64.zip -Algorithm SHA256
 
 用「音画合并」重新下载时，如果程序发现同名旧文件损坏、时长明显不足，或 B 站提供了音轨但旧文件缺少声音，会保留旧文件，将重新下载的成品另存为 `[补全].mp4`。若补全版也已损坏，请先移走它或更换目录。
 
-保存位置、画质和最近 100 条已结束任务保存在 `%LOCALAPPDATA%\Bdownload\settings.json`。重启时尚未完成的任务显示为「已停止」，点击「继续」即可。
+保存位置、画质和最近 100 条已结束任务在 Mac 上保存在 `~/Library/Application Support/Bdownload/settings.json`，在 Windows 上保存在 `%LOCALAPPDATA%\Bdownload\settings.json`。重启时尚未完成的任务显示为「已停止」，点击「继续」即可。
 
 </details>
 
@@ -189,7 +210,9 @@ Get-FileHash .\Bdownload-win-x64.zip -Algorithm SHA256
 <details>
 <summary><b>从源码构建、运行测试和生成安装包</b></summary>
 
-在 Windows x64 上准备 .NET 8 SDK 或兼容的新版本 SDK、PowerShell 7，以及支持 7z 的 Windows tar 或 7-Zip。在项目根目录执行以下命令。
+**macOS**　安装 .NET 8 SDK、Xcode 命令行工具和 Python 3，在项目根目录执行 `bash mac/build.sh`。脚本根据本机架构打包，校验组件，挂载 DMG 并复制应用，测试通过后输出到 `mac/out/`。[GitHub Actions](./.github/workflows/macos.yml) 分别运行 Intel 和 Apple 芯片构建。[Mac 组件说明](./mac/NOTICE.txt)
+
+**Windows**　在 Windows x64 上准备 .NET 8 SDK 或兼容的新版本 SDK、PowerShell 7，以及支持 7z 的 Windows tar 或 7-Zip。在项目根目录执行以下命令。
 
 ```powershell
 .\setup-tools.ps1

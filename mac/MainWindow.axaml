@@ -149,9 +149,11 @@
                              CornerRadius="10" Height="80" Padding="39,11,12,9" Foreground="#17263F"
                              FontSize="15" TextWrapping="Wrap" AcceptsReturn="True" VerticalContentAlignment="Top"
                              ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="视频链接"
-                             Watermark="粘贴视频链接、分享文案或输入 BV 号，每行一个"/>
+                             AutomationProperties.HelpText="粘贴视频链接、分享文案或输入 BV 号，每行一个"/>
                     <Path Classes="icon" Stroke="#8293AF" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="13,13,0,0"
                           IsHitTestVisible="False" Data="M7,6 L10.3,2.7 A3.5,3.5 0 0 1 15.3,7.7 L12.5,10.5 M11,12 L7.7,15.3 A3.5,3.5 0 0 1 2.7,10.3 L5.5,7.5 M6.5,11.5 L11.5,6.5"/>
+                    <TextBlock x:Name="Placeholder" Text="粘贴视频链接、分享文案或输入 BV 号，每行一个"
+                               Foreground="#65768E" Margin="42,12,0,0" FontSize="15" IsHitTestVisible="False"/>
                 </Grid>
                 <TextBlock x:Name="Notice" Margin="0,8,0,0" IsVisible="False" Foreground="#B64332" TextWrapping="Wrap" FontSize="13"/>
                 <StackPanel Orientation="Horizontal" Margin="0,13,0,0">
@@ -235,8 +237,8 @@
         </Grid>
         <Border Grid.Row="3" Classes="card" ClipToBounds="True">
             <Grid>
-                <Viewbox x:Name="Empty" StretchDirection="DownOnly" Margin="10,8">
-                    <StackPanel>
+                <Grid x:Name="Empty" RowDefinitions="*,Auto,Auto" Margin="10,8" MaxHeight="154">
+                    <Viewbox StretchDirection="DownOnly">
                         <Canvas Width="168" Height="89" HorizontalAlignment="Center">
                             <Ellipse Fill="#EAF1FD" Width="123" Height="10" Canvas.Top="76" Canvas.Left="22"/>
                             <Path Stroke="#87B5FB" StrokeThickness="2.2" Data="M22,31 H30 M26,27 V35 M134,11 H140 M137,8 V14"/>
@@ -256,10 +258,10 @@
                             <Ellipse Width="34" Height="34" Canvas.Left="102" Canvas.Top="47" Fill="#327AF4" Stroke="White" StrokeThickness="2"/>
                             <Path Data="M119,56 V70 M113,65 L119,71 125,65" Stroke="White" StrokeThickness="2.5"/>
                         </Canvas>
-                        <TextBlock Text="还没有下载任务" Foreground="#344762" FontWeight="SemiBold" FontSize="16" Margin="0,13,0,6" HorizontalAlignment="Center"/>
-                        <TextBlock x:Name="OutputHint" Foreground="{StaticResource Muted}" FontSize="13" HorizontalAlignment="Center"/>
-                    </StackPanel>
-                </Viewbox>
+                    </Viewbox>
+                    <TextBlock Grid.Row="1" Text="还没有下载任务" Foreground="#344762" FontWeight="SemiBold" FontSize="16" Margin="0,10,0,6" HorizontalAlignment="Center"/>
+                    <TextBlock Grid.Row="2" x:Name="OutputHint" Foreground="{StaticResource Muted}" FontSize="13" HorizontalAlignment="Center"/>
+                </Grid>
                 <ListBox x:Name="Queue" Background="Transparent" BorderThickness="0" Margin="4,6"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto">
                     <ListBox.ItemTemplate>

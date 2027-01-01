@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="182" height="48" viewBox="0 0 182 48" role="img" aria-label="下载 Mac M 系列 安装包 DMG">
+  <rect x=".5" y=".5" width="181" height="47" rx="10" fill="#142647" stroke="#5574a8"/>
+  <g fill="none" stroke="#8ae0ff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+    <rect x="15" y="14.5" width="21" height="15" rx="2.4"/>
+    <path d="M12 33h27m-14-15v7m-3-3 3 3 3-3"/>
+  </g>
+  <text x="48" y="30" font-family="Microsoft YaHei UI,PingFang SC,Noto Sans CJK SC,sans-serif" font-size="15" font-weight="bold" fill="white">Mac M 系列</text>
+  <text x="137" y="29" font-size="13" font-weight="bold" font-family="Segoe UI,Arial,sans-serif" fill="#94dfff">DMG</text>
+</svg>
