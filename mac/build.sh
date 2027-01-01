@@ -53,7 +53,10 @@ python3 mac/notices.py mac/obj/project.assets.json "$licenses/packages"
 
 # Preserve valid upstream signatures. Sign any unsigned nested code before the bundle.
 chmod 755 "$bin/Bdownload" "$tools/"*
-for f in "$bin/Bdownload" "$bin/"*.dylib "$tools/"*; do
+lipo "$bin/Bdownload" -verify_arch "$cpu"
+# Signing Contents/MacOS/Bdownload also signs the enclosing app, so defer it
+# until all helpers and libraries have a valid signature.
+for f in "$bin/"*.dylib "$tools/"*; do
     [ -f "$f" ] || continue
     lipo "$f" -verify_arch "$cpu"
     codesign --verify --strict "$f" 2>/dev/null || codesign --force --timestamp=none --sign - "$f"
