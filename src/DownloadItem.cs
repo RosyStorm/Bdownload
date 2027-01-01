@@ -13,6 +13,8 @@ internal sealed record Preferences(string Folder, int Quality, List<HistoryItem>
     {
         get
         {
+            if (OperatingSystem.IsMacOS())
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Movies", "Bdownload");
             var videos = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos, Environment.SpecialFolderOption.DoNotVerify);
             if (string.IsNullOrEmpty(videos)) videos = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Videos");
             return Path.Combine(videos, "Bdownload");

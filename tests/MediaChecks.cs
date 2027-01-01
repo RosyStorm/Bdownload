@@ -111,7 +111,7 @@ internal static class MediaChecks
 
         async Task<string> ToolAsync(string name, params string[] args)
         {
-            var start = new ProcessStartInfo(Path.Combine(tools, name + ".exe"))
+            var start = new ProcessStartInfo(DownloadEngine.ToolPath(tools, name))
             {
                 CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true
             };

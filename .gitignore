@@ -5,6 +5,10 @@
 .vs/
 *.user
 *.zip
+*.dmg
+*.app/
+.DS_Store
+/mac/out/
 *.7z
 *.exe
 *.pdb

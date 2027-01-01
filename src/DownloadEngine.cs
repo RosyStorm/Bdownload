@@ -20,6 +20,12 @@ internal record VideoInfo(string Resolution, TimeSpan Duration, bool HasAudio, l
 
 internal sealed partial class DownloadEngine(string tools, HttpMessageHandler? httpHandler = null)
 {
+    internal static string ToolPath(string directory, string name) =>
+        Path.Combine(directory, OperatingSystem.IsWindows() ? name + ".exe" : name);
+
+    private static StringComparison PathComparison =>
+        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
     private const string InfoTag = "BD_INFO ";
     private const string ProgressTag = "BD_PROGRESS ";
     private const string DoneTag = "BD_DONE ";
@@ -103,8 +109,10 @@ internal sealed partial class DownloadEngine(string tools, HttpMessageHandler? h
         bool weChat = BiliLinks.IsWeChat(request.Link), douyin = BiliLinks.IsDouyin(request.Link);
         bool xhs = BiliLinks.IsXiaohongshu(request.Link);
         foreach (var name in weChat || douyin || xhs ? new[] { "ffmpeg", "ffprobe" } : new[] { "yt-dlp", "ffmpeg", "ffprobe" })
-            if (!File.Exists(Path.Combine(tools, name + ".exe")))
-                throw new FileNotFoundException($"缺少 tools\\{name}.exe，请将完整的 tools 文件夹放在程序旁。");
+            if (!File.Exists(ToolPath(tools, name)))
+                throw new FileNotFoundException(OperatingSystem.IsMacOS()
+                    ? $"应用内缺少 {name}，请从安装包重新复制完整的 Bdownload.app。"
+                    : $"缺少 tools\\{name}.exe，请将完整的 tools 文件夹放在程序旁。");
         if (xhs) await DownloadXiaohongshuAsync(request, progress, token, httpHandler);
         else if (weChat) await DownloadWeChatAsync(request, progress, token, httpHandler);
         else if (douyin) await DownloadDouyinAsync(request, progress, token, httpHandler);
@@ -120,13 +128,13 @@ internal sealed partial class DownloadEngine(string tools, HttpMessageHandler? h
 
     internal static bool IsOutputFile(string folder, string file, OutputMode mode) =>
         Path.IsPathFullyQualified(file) && Path.GetExtension(file).Equals(mode == OutputMode.AudioOnly ? ".m4a" : ".mp4", StringComparison.OrdinalIgnoreCase) &&
-        string.Equals(Path.GetDirectoryName(Path.GetFullPath(file)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)), StringComparison.OrdinalIgnoreCase)
+        string.Equals(Path.GetDirectoryName(Path.GetFullPath(file)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)), PathComparison)
         && File.Exists(file);
 
     private async Task ExecuteAsync(string name, IEnumerable<string> args, Func<string, Task> output, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var start = new ProcessStartInfo(Path.Combine(tools, name + ".exe"))
+        var start = new ProcessStartInfo(ToolPath(tools, name))
         {
             UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = tools,
             RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true,

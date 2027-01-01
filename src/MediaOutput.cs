@@ -126,7 +126,7 @@ internal sealed partial class DownloadEngine
     {
         token.ThrowIfCancellationRequested();
         var source = await InspectAsync(input, token);
-        bool extra = audioInput != null && !string.Equals(input, audioInput, StringComparison.OrdinalIgnoreCase);
+        bool extra = audioInput != null && !string.Equals(input, audioInput, PathComparison);
         var sound = extra ? await InspectAsync(audioInput!, token) : source;
         if (mode != OutputMode.AudioOnly && !source.HasVideo)
             throw new InvalidDataException("未获得有效画面，已停止保存。");

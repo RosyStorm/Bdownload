@@ -1,0 +1,309 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Bdownload"
+        x:Class="Bdownload.MainWindow" x:ClassModifier="internal" x:CompileBindings="True"
+        Title="Bdownload" Width="900" Height="728" MinWidth="760" MinHeight="600"
+        WindowStartupLocation="CenterScreen" RequestedThemeVariant="Light"
+        Background="#F3F6FB" Foreground="#17263F" FontSize="14">
+    <Window.Resources>
+        <SolidColorBrush x:Key="Blue" Color="#1665E5"/>
+        <SolidColorBrush x:Key="Muted" Color="#586C87"/>
+        <Geometry x:Key="FolderShape">M1,5 Q1,3 3,3 L7,3 9,5 15,5 Q17,5 17,7 L17,13 Q17,15 15,15 L3,15 Q1,15 1,13 Z M1,7.5 H16.5</Geometry>
+        <Geometry x:Key="DownloadShape">M9,1.5 V11 M5,7.5 L9,11.5 13,7.5 M2,11.5 V14 Q2,16 4,16 H14 Q16,16 16,14 V11.5</Geometry>
+    </Window.Resources>
+    <Window.Styles>
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#DFE6F1"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="15"/>
+        </Style>
+        <Style Selector="Path">
+            <Setter Property="StrokeLineCap" Value="Round"/>
+            <Setter Property="StrokeJoin" Value="Round"/>
+        </Style>
+        <Style Selector="Path.icon">
+            <Setter Property="Width" Value="18"/>
+            <Setter Property="Height" Value="18"/>
+            <Setter Property="Stroke" Value="{StaticResource Muted}"/>
+            <Setter Property="StrokeThickness" Value="1.6"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.label">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.heading">
+            <Setter Property="FontSize" Value="17"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button">
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.link">
+            <Setter Property="Foreground" Value="{StaticResource Blue}"/>
+            <Setter Property="Background" Value="#EDF5FF"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="Button.accent">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Background" Value="{StaticResource Blue}"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="Button.accent:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#1057D1"/>
+        </Style>
+        <Style Selector="Button.accent:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="#1047AE"/>
+        </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="MinHeight" Value="36"/>
+            <Setter Property="BorderBrush" Value="#CEDBEC"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Background" Value="White"/>
+        </Style>
+        <Style Selector="CheckBox">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="#344762"/>
+        </Style>
+        <Style Selector="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="Margin" Value="0"/>
+        </Style>
+        <Style Selector="TextBlock.detail">
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style Selector="TextBlock.detail.active">
+            <Setter Property="Foreground" Value="{StaticResource Blue}"/>
+        </Style>
+        <Style Selector="TextBlock.detail.done">
+            <Setter Property="Foreground" Value="#088566"/>
+        </Style>
+        <Style Selector="TextBlock.detail.retry">
+            <Setter Property="Foreground" Value="#A64C21"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+    </Window.Styles>
+    <Grid RowDefinitions="Auto,Auto,Auto,*" Margin="26,18,26,22">
+        <Grid ColumnDefinitions="Auto,*,Auto" Margin="2,0,0,16">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <Border Width="40" Height="40" CornerRadius="11">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="15%,0%" EndPoint="85%,100%">
+                            <GradientStop Offset="0" Color="#18B7FA"/>
+                            <GradientStop Offset="1" Color="#2856ED"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <Path Stroke="White" StrokeThickness="3" Data="M20,9 L20,24 M13,17.5 L20,24.5 L27,17.5 M9.5,25 L9.5,27.5 Q9.5,31 13,31 H27 Q30.5,31 30.5,27.5 L30.5,25"/>
+                </Border>
+                <TextBlock Classes="label" Text="Bdownload" FontSize="25" FontWeight="Bold"/>
+            </StackPanel>
+            <Border Grid.Column="1" BorderBrush="#CED8E6" BorderThickness="1,0,0,0" VerticalAlignment="Center" Margin="16,0,10,0" Padding="16,0,0,0">
+                <TextBlock Foreground="{StaticResource Muted}" Text="哔哩哔哩  /  抖音  /  小红书  /  微信视频号" TextTrimming="CharacterEllipsis"/>
+            </Border>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                <Button Click="EditLocal" Foreground="{StaticResource Blue}" ToolTip.Tip="打开本地 MP4，框选固定水印并另存副本">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Path Classes="icon" Stroke="{StaticResource Blue}" Data="M6,2 H3 Q2,2 2,3 V6 M12,2 H15 Q16,2 16,3 V6 M16,12 V15 Q16,16 15,16 H12 M2,12 V15 Q2,16 3,16 H6 M5.5,9 H12.5"/>
+                        <TextBlock Classes="label" Text="本地去水印"/>
+                    </StackPanel>
+                </Button>
+                <Button Click="Help">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Path Classes="icon" Data="M9,1.5 A7.5,7.5 0 1 1 8.99,1.5 M6.8,6.9 C6.8,4 11.3,4 11.3,6.9 C11.3,8.9 9,8.4 9,10.3 M9,13 V13.1"/>
+                        <TextBlock Classes="label" Text="使用说明"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <Border Grid.Row="1" Classes="card" Padding="22,15,22,0">
+            <StackPanel>
+                <Grid Margin="0,0,0,10">
+                    <TextBlock Classes="heading" Text="视频链接"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
+                        <Button x:Name="EmptyInput" IsVisible="False" Click="ClearInput" Content="清空"/>
+                        <Button Classes="link" Click="Paste" ToolTip.Tip="将剪贴板内容追加到输入框">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Path Classes="icon" Stroke="{StaticResource Blue}" Data="M5.5,3.5 H4 Q2.5,3.5 2.5,5 V14.5 Q2.5,16 4,16 H14 Q15.5,16 15.5,14.5 V5 Q15.5,3.5 14,3.5 H12.5 M6,2 H12 V5.5 H6 Z M6,9 H12 M6,12 H10"/>
+                                <TextBlock Classes="label" Text="粘贴链接"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+                <Grid>
+                    <TextBox x:Name="Links" Background="#F9FBFE" BorderBrush="#D8E2EF" BorderThickness="1"
+                             CornerRadius="10" Height="80" Padding="39,11,12,9" Foreground="#17263F"
+                             FontSize="15" TextWrapping="Wrap" AcceptsReturn="True" VerticalContentAlignment="Top"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="视频链接"
+                             Watermark="粘贴视频链接、分享文案或输入 BV 号，每行一个"/>
+                    <Path Classes="icon" Stroke="#8293AF" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="13,13,0,0"
+                          IsHitTestVisible="False" Data="M7,6 L10.3,2.7 A3.5,3.5 0 0 1 15.3,7.7 L12.5,10.5 M11,12 L7.7,15.3 A3.5,3.5 0 0 1 2.7,10.3 L5.5,7.5 M6.5,11.5 L11.5,6.5"/>
+                </Grid>
+                <TextBlock x:Name="Notice" Margin="0,8,0,0" IsVisible="False" Foreground="#B64332" TextWrapping="Wrap" FontSize="13"/>
+                <StackPanel Orientation="Horizontal" Margin="0,13,0,0">
+                    <TextBlock Classes="label" Text="输出" Margin="0,0,12,0"/>
+                    <ComboBox x:Name="Output" Width="204" SelectedIndex="0" AutomationProperties.Name="输出方式" ToolTip.Tip="音画合并生成一个 MP4，音画分离会保存同名 MP4 和 M4A">
+                        <ComboBoxItem Content="音画合并 · MP4"/>
+                        <ComboBoxItem Content="仅音频 · M4A"/>
+                        <ComboBoxItem Content="仅画面 · 静音 MP4"/>
+                        <ComboBoxItem Content="音画分离 · MP4 + M4A"/>
+                    </ComboBox>
+                    <Rectangle Width="1" Height="18" Fill="#DCE4EE" Margin="22,0"/>
+                    <CheckBox x:Name="NoWatermark" Content="优先无水印" IsChecked="False" ToolTip.Tip="抖音请求无水印版，其他平台优先选择未标注水印的播放源"/>
+                    <CheckBox x:Name="KeepDanmaku" Content="保留 B 站弹幕（ASS）" Margin="22,0,0,0" IsChecked="False" ToolTip.Tip="仅对 B 站生效，每个分 P 的弹幕会保存为同名 .ass 文件"/>
+                </StackPanel>
+                <StackPanel x:Name="ResolverPanel" Orientation="Horizontal" Spacing="14" Margin="0,5,0,0">
+                    <CheckBox x:Name="Resolver" Content="允许视频号第三方解析" IsChecked="False"/>
+                    <TextBlock Classes="label" Text="需要时将视频号短链发送给 ynvan.com，对方可看到请求 IP" FontSize="12" Foreground="{StaticResource Muted}"/>
+                </StackPanel>
+                <Grid ColumnDefinitions="*,Auto" Margin="0,9,0,12">
+                    <StackPanel x:Name="BiliOptions" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                        <TextBlock Classes="label" Text="B 站画质"/>
+                        <ComboBox x:Name="Quality" Width="134" AutomationProperties.Name="优先画质" ToolTip.Tip="以公开可用的画质为准">
+                            <ComboBoxItem Content="最高可用"/>
+                            <ComboBoxItem Content="4K · 2160P"/>
+                            <ComboBoxItem Content="1080P"/>
+                            <ComboBoxItem Content="720P"/>
+                            <ComboBoxItem Content="480P"/>
+                            <ComboBoxItem Content="360P"/>
+                        </ComboBox>
+                        <TextBlock Classes="label" Text="范围" Margin="14,0,0,0"/>
+                        <ComboBox x:Name="Parts" Width="134" SelectedIndex="0" AutomationProperties.Name="下载范围" ToolTip.Tip="默认仅下载当前分 P，未指定时取第一集">
+                            <ComboBoxItem Content="当前分 P"/>
+                            <ComboBoxItem Content="全部分 P"/>
+                        </ComboBox>
+                    </StackPanel>
+                    <StackPanel x:Name="DirectOptions" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="False" Spacing="8">
+                        <Border x:Name="DouyinOptions" Padding="10,6" CornerRadius="7" Background="#242839">
+                            <TextBlock Text="抖音" Foreground="White" FontWeight="SemiBold" FontSize="13"/>
+                        </Border>
+                        <Border x:Name="XiaohongshuOptions" Padding="10,6" CornerRadius="7" Background="#FFECEF">
+                            <TextBlock Text="小红书" Foreground="#CE2342" FontWeight="SemiBold" FontSize="13"/>
+                        </Border>
+                        <Border x:Name="WeChatOptions" Padding="10,6" CornerRadius="7" Background="#E6F8F0">
+                            <TextBlock Text="微信视频号" Foreground="#06835A" FontWeight="SemiBold" FontSize="13"/>
+                        </Border>
+                        <TextBlock x:Name="DirectHint" Classes="label" Foreground="{StaticResource Muted}" FontSize="13" Margin="5,0,0,0"/>
+                    </StackPanel>
+                    <Button Grid.Column="1" x:Name="StartButton" Classes="accent" Width="150" Height="42" Click="StartClick" ToolTip.Tip="⌘ Enter 或 Ctrl + Enter">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Path Classes="icon" Stroke="White" StrokeThickness="1.9" Data="{StaticResource DownloadShape}"/>
+                            <TextBlock Classes="label" x:Name="StartLabel" Text="开始下载"/>
+                        </StackPanel>
+                    </Button>
+                </Grid>
+                <Border BorderBrush="#E9EEF5" BorderThickness="0,1,0,0" Padding="0,8,0,8">
+                    <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto">
+                        <Path Classes="icon" Data="{StaticResource FolderShape}"/>
+                        <TextBlock Grid.Column="1" Classes="label" Text="保存到" Foreground="{StaticResource Muted}" FontSize="13" Margin="9,0,11,0"/>
+                        <TextBlock Grid.Column="2" x:Name="FolderText" Classes="label" Foreground="#43546F" TextTrimming="CharacterEllipsis"/>
+                        <Button Grid.Column="3" Click="PickFolder" Content="更改" Foreground="{StaticResource Blue}" Margin="8,0,0,0"/>
+                        <Rectangle Grid.Column="4" Fill="#DCE4EE" Height="14" Width="1" Margin="5,0"/>
+                        <Button Grid.Column="5" Click="OpenFolder">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <TextBlock Classes="label" Text="在访达中打开"/>
+                                <Path Classes="icon" Data="M4,14 L13,5 M6,5 H13 V12"/>
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="2" Margin="2,13,0,10" Height="32">
+            <StackPanel Orientation="Horizontal" Spacing="9">
+                <TextBlock Classes="heading" Text="下载队列"/>
+                <Border Background="#E2EBF9" CornerRadius="10" MinWidth="23" VerticalAlignment="Center" Padding="7,2">
+                    <TextBlock x:Name="QueueCount" FontWeight="SemiBold" FontSize="13" Foreground="#4A6692" HorizontalAlignment="Center"/>
+                </Border>
+            </StackPanel>
+            <Button x:Name="ClearHistory" HorizontalAlignment="Right" Content="清空记录" Click="ClearRecords" ToolTip.Tip="仅清除非活动记录，保留本地文件"/>
+        </Grid>
+        <Border Grid.Row="3" Classes="card" ClipToBounds="True">
+            <Grid>
+                <Viewbox x:Name="Empty" StretchDirection="DownOnly" Margin="10,8">
+                    <StackPanel>
+                        <Canvas Width="168" Height="89" HorizontalAlignment="Center">
+                            <Ellipse Fill="#EAF1FD" Width="123" Height="10" Canvas.Top="76" Canvas.Left="22"/>
+                            <Path Stroke="#87B5FB" StrokeThickness="2.2" Data="M22,31 H30 M26,27 V35 M134,11 H140 M137,8 V14"/>
+                            <Ellipse Fill="#70D5ED" Width="6" Height="6" Canvas.Top="57" Canvas.Left="18"/>
+                            <Ellipse Fill="#AECBFF" Width="5" Height="5" Canvas.Top="36" Canvas.Left="149"/>
+                            <Rectangle Width="79" Height="53" Canvas.Left="45" Canvas.Top="12" RadiusX="9" RadiusY="9"
+                                       Fill="#E1EDFF" Stroke="#A9CAFF" StrokeThickness="1.5" RenderTransform="rotate(-10deg)"/>
+                            <Rectangle Width="79" Height="52" Canvas.Left="40" Canvas.Top="24" RadiusX="9" RadiusY="9" Stroke="#82B1F9" StrokeThickness="1.7">
+                                <Rectangle.Fill>
+                                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                                        <GradientStop Color="#F4F9FF" Offset="0"/>
+                                        <GradientStop Color="#C6E3FF" Offset="1"/>
+                                    </LinearGradientBrush>
+                                </Rectangle.Fill>
+                            </Rectangle>
+                            <Path Data="M72,42 Q72,39 75,40 L89,48 Q92,50 89,52 L75,60 Q72,61 72,58Z" Fill="#568FFA"/>
+                            <Ellipse Width="34" Height="34" Canvas.Left="102" Canvas.Top="47" Fill="#327AF4" Stroke="White" StrokeThickness="2"/>
+                            <Path Data="M119,56 V70 M113,65 L119,71 125,65" Stroke="White" StrokeThickness="2.5"/>
+                        </Canvas>
+                        <TextBlock Text="还没有下载任务" Foreground="#344762" FontWeight="SemiBold" FontSize="16" Margin="0,13,0,6" HorizontalAlignment="Center"/>
+                        <TextBlock x:Name="OutputHint" Foreground="{StaticResource Muted}" FontSize="13" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Viewbox>
+                <ListBox x:Name="Queue" Background="Transparent" BorderThickness="0" Margin="4,6"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="local:DownloadItem">
+                            <Border BorderBrush="#EDF1F7" BorderThickness="0,0,0,1" Padding="0,14">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <Border Background="#EBF3FF" Width="42" Height="42" CornerRadius="10" VerticalAlignment="Center" Margin="0,0,14,0">
+                                        <Grid Width="22" Height="22">
+                                            <Path IsVisible="{Binding !IsAudioOnly}" Data="M4,3 H18 Q21,3 21,6 V16 Q21,19 18,19 H4 Q1,19 1,16 V6 Q1,3 4,3Z" Stroke="{StaticResource Blue}" StrokeThickness="1.5"/>
+                                            <Path IsVisible="{Binding !IsAudioOnly}" Data="M9,7 L15,11 9,15 Z" Fill="{StaticResource Blue}"/>
+                                            <Path IsVisible="{Binding IsAudioOnly}" Data="M2,9 V13 M6.5,5 V17 M11,2 V20 M15.5,6 V16 M20,9 V13" Stroke="{StaticResource Blue}" StrokeThickness="2"/>
+                                        </Grid>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" ToolTip.Tip="{Binding Tooltip}" Margin="0,0,14,0">
+                                        <Grid ColumnDefinitions="Auto,*">
+                                            <Border Background="#EDF4FF" CornerRadius="4" Padding="6,2" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding OutputLabel}" Foreground="#285EB0" FontSize="12"/>
+                                            </Border>
+                                            <TextBlock Grid.Column="1" Classes="label" Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" Foreground="#17263F"/>
+                                        </Grid>
+                                        <ProgressBar Value="{Binding Percent, Mode=OneWay}" IsIndeterminate="{Binding Indeterminate}" Height="4" Margin="0,8,0,2"
+                                                     Foreground="#277AFE" Background="#E9F0FB" BorderThickness="0" IsVisible="{Binding IsRunning}"/>
+                                        <TextBlock Classes="detail" Classes.retry="{Binding CanRetry}" Text="{Binding Detail}" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="4">
+                                        <TextBlock Classes="label detail" Classes.active="{Binding IsActive}" Classes.retry="{Binding CanRetry}"
+                                                   Classes.done="{Binding Completed}" Text="{Binding Badge}" Margin="0,0,8,0"/>
+                                        <Button Content="停止" Click="CancelClick" IsVisible="{Binding CanCancel}"/>
+                                        <Button Content="{Binding RetryLabel}" Classes="link" Click="RetryClick" IsVisible="{Binding CanRetry}"/>
+                                        <Button Content="{Binding OpenLabel}" Classes="link" Click="OpenItem" IsVisible="{Binding Completed}"/>
+                                        <Button Content="去水印" Foreground="{StaticResource Blue}" Click="EditItem" IsVisible="{Binding CanEdit}" ToolTip.Tip="框选固定标识并另存一份 MP4"/>
+                                        <Button Click="OpenOriginalFolder" ToolTip.Tip="打开此任务的保存目录" Padding="6" AutomationProperties.Name="打开此任务的保存目录" IsVisible="{Binding SingleFile}">
+                                            <Path Classes="icon" Data="{StaticResource FolderShape}"/>
+                                        </Button>
+                                        <Button Click="RemoveClick" ToolTip.Tip="移除记录，保留文件" Padding="6" AutomationProperties.Name="移除记录" IsVisible="{Binding !IsActive}">
+                                            <Path Classes="icon" Data="M4.5,4.5 L13.5,13.5 M13.5,4.5 L4.5,13.5" StrokeThickness="1.4"/>
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

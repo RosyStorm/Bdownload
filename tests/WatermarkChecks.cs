@@ -1,8 +1,12 @@
 using System.Diagnostics;
 using System.IO;
+#if WINDOWS
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+#else
+using SkiaSharp;
+#endif
 
 namespace Bdownload;
 
@@ -18,7 +22,7 @@ internal static class WatermarkChecks
 
         async Task Ffmpeg(params string[] args)
         {
-            var start = new ProcessStartInfo(Path.Combine(tools, "ffmpeg.exe"))
+            var start = new ProcessStartInfo(DownloadEngine.ToolPath(tools, "ffmpeg"))
             {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true,
                 ArgumentList = { "-nostdin", "-v", "error", "-n" }
@@ -79,6 +83,7 @@ internal static class WatermarkChecks
         Check(existing.SequenceEqual(Directory.GetFiles(root).Order()), "Cancelled or failed export left partial files");
     }
 
+#if WINDOWS
     private static BitmapSource Decode(byte[] png)
     {
         using var input = new MemoryStream(png);
@@ -94,6 +99,18 @@ internal static class WatermarkChecks
         image.CopyPixels(new Int32Rect(x, y, 1, 1), pixel, 4, 0);
         return pixel[0];
     }
+#else
+    // The macOS build already includes Skia. No window server is needed to check the preview.
+    private sealed record Frame(int PixelWidth, int PixelHeight, SKColor[] Pixels);
+
+    private static Frame Decode(byte[] png)
+    {
+        using var image = SKBitmap.Decode(png) ?? throw new InvalidDataException("Invalid preview PNG");
+        return new(image.Width, image.Height, image.Pixels);
+    }
+
+    private static int Pixel(Frame image, int x, int y) => image.Pixels[y * image.PixelWidth + x].Blue;
+#endif
 
     private sealed class Monitor(CancellationTokenSource? stop = null) : IProgress<double>
     {

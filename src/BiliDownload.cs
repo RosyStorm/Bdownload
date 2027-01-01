@@ -98,7 +98,7 @@ internal sealed partial class DownloadEngine
             else if (line.StartsWith(DoneTag, StringComparison.Ordinal))
             {
                 var path = JsonSerializer.Deserialize<string>(line[DoneTag.Length..]);
-                if (path == null || !string.Equals(path, part.Pending, StringComparison.OrdinalIgnoreCase) ||
+                if (path == null || !string.Equals(path, part.Pending, PathComparison) ||
                     !File.Exists(path) || (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
                     throw new InvalidDataException("未找到预期的音视频轨道。");
                 if (!part.Files.Contains(path, StringComparer.OrdinalIgnoreCase)) part.Files.Add(path);
@@ -145,5 +145,5 @@ internal sealed partial class DownloadEngine
 
     private static bool IsStagedPath(string dir, string file) =>
         Path.IsPathFullyQualified(file) && Path.GetFileName(file).IndexOf(':') == -1 &&
-        string.Equals(Path.GetDirectoryName(Path.GetFullPath(file)), dir, StringComparison.OrdinalIgnoreCase);
+        string.Equals(Path.GetDirectoryName(Path.GetFullPath(file)), dir, PathComparison);
 }

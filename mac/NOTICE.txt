@@ -1,0 +1,24 @@
+Bdownload for macOS
+
+.NET 8 self-contained runtime
+https://github.com/dotnet/runtime
+See NET-LICENSE.txt and NET-THIRD-PARTY-NOTICES.txt.
+
+Avalonia 11.3.24 and its dependencies
+https://github.com/AvaloniaUI/Avalonia/tree/11.3.24
+Package versions, upstream links and bundled notices are listed in packages/.
+
+External programs invoked as separate processes
+
+yt-dlp 2026.12.12, universal macOS executable
+https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12
+https://github.com/yt-dlp/yt-dlp/tree/2026.12.12
+See yt-dlp-LICENSE.txt, yt-dlp-THIRD_PARTY_LICENSES.txt and GPL-3.0.txt.
+
+FFmpeg and FFprobe, Jellyfin portable GPL builds 8.1.4-1
+https://github.com/jellyfin/jellyfin-ffmpeg/releases/tag/v8.1.4-1
+Source and build scripts: https://github.com/jellyfin/jellyfin-ffmpeg/tree/v8.1.4-1
+See GPL-3.0.txt and ffmpeg-version.txt for the build configuration.
+Sources, checksums and packaging steps for all three tools are in mac/build.sh
+at https://github.com/RosyStorm/Bdownload. Binary signatures may be updated
+during local ad-hoc signing of the app bundle.
