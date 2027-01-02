@@ -207,11 +207,9 @@ final class PublicPage: NSObject, WKNavigationDelegate {
                 "is_drm","need_login","needLogin","need_pay"]);
             if (!window.__publicCheck) {
                 const tests = window.__publicCheck = [];
-                for(const path of ["quality","web"]) {
-                    const url = new URL("https://api.bilibili.com/x/player/wbi/playurl");
-                    const query = {bvid:root.bvid, cid:root.cid,fnval:4048};
-                    if (path === "quality") query.qn = 80;
-                    else query.try_look = 1;
+                for(const path of ["player/playurl","player/wbi/playurl"]) {
+                    const url = new URL("https://api.bilibili.com/x/" + path);
+                    const query = {bvid:root.bvid, cid:root.cid,fnval:4048,qn:80,try_look:1,fourk:1};
                     url.search = new URLSearchParams(query);
                     fetch(url, {credentials:"include",redirect:"error"}).then(r=>r.ok ? r.json() : {code:r.status})
                         .then(j=>tests.push([path, Number(j.code), j.data?.quality, j.data?.timelength, j.data?.is_preview, j.data?.need_login, j.data?.need_pay, j.data?.is_drm, (j.data?.dash?.video || []).map(v=>v.height)]))

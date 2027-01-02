@@ -26,31 +26,45 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Measure public video track resolutions
+      - name: Build the production engine and WebKit helper
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "${{ matrix.cpu }}"
+          sw_vers
+          curl -fsSL --retry 2 -o "$RUNNER_TEMP/app.dmg" "https://github.com/RosyStorm/Bdownload/releases/download/v1.7.1/Bdownload-1.7.1-${{ matrix.rid }}.dmg"
+          printf '%s  %s\n' "${{ matrix.hash }}" "$RUNNER_TEMP/app.dmg" | shasum -a 256 --check
+          hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/mnt" "$RUNNER_TEMP/app.dmg"
+          ditto "$RUNNER_TEMP/mnt/Bdownload.app/Contents/Helpers" "$RUNNER_TEMP/tools"
+          hdiutil detach "$RUNNER_TEMP/mnt"
+          swiftc -O mac/BiliPage.swift -o "$RUNNER_TEMP/tools/bili-page"
+          codesign -f --timestamp=none -s - "$RUNNER_TEMP/tools/bili-page"
+      - name: Inspect public player track sizes
         env:
           BDOWNLOAD_BILI_LIVE: ${{ secrets.BDOWNLOAD_BILI_CHECK_172 }}
         run: |
           set -euo pipefail
-          test "$(uname -m)" = "${{ matrix.cpu }}"
-          cat > "$RUNNER_TEMP/probe.py" <<'PY'
+          plug="$RUNNER_TEMP/plugins/hd/yt_dlp_plugins/extractor"
+          mkdir -p "$plug"
+          cat > "$plug/bplay.py" <<'PY'
+          from yt_dlp.extractor.bilibili import BiliBiliIE
           import sys
-          import os,json,urllib.request as req,urllib.parse as q,urllib.error
-          def get(name,url):
-           try:
-            with req.urlopen(req.Request(url,headers={'Referer':'https://www.bilibili.com/'}),timeout=10) as f: r=json.load(f)
-            d=r.get('data') or {}
-            print('quality',name,r.get('code'),d.get('quality'),d.get('is_preview'),sorted(set(s.get('height') for s in (d.get('dash') or {}).get('video',[]))))
-            return d
-           except urllib.error.HTTPError as e: print("quality",name,e.code)
-           except Exception as e:print('quality',name,type(e).__name__)
-           return {}
-          bv=os.environ['BDOWNLOAD_BILI_LIVE']
-          u='https://api.bilibili.com/x/'
-          d=json.load(sys.stdin)
-          print('Probe player', d['play']['data'].get('quality'),sorted(set(t['height'] for t in d['play']['data']['dash']['video'])))
-          print('Probe tracks', d['play']['data'].get('check'))
-          cid=str(d['state']['cid'])
-          get('standard',u+'player/playurl?bvid='+bv+'&cid='+str(cid)+'&qn=80&fnval=4048&fourk=1')
-          get('standard web',u+'player/wbi/playurl?bvid='+bv+'&cid='+str(cid)+'&qn=80&fnval=4048&fourk=1')
+          class BdownloadVideoIE(BiliBiliIE):
+              _VALID_URL = r'bdownload:(?P<id>BV[a-zA-Z0-9]{10}):(?P<cid>[0-9]+)$'
+              def _real_extract(self, url):
+                  bvid,cid=self._match_valid_url(url).groups()
+                  print("Probe library started", file=sys.stdout,flush=True)
+                  info=self._download_playinfo(bvid,cid,headers={'Referer':f'https://www.bilibili.com/video/{bvid}/'},query={'try_look':1})
+                  print("Probe library",info.get('quality'), info.get('timelength'),info.get('is_preview'), sorted(set(t['height'] for t in info['dash']['video'])),file=sys.stdout,flush=True)
+                  return {'id':bvid, 'title':'Check', 'formats':self.extract_formats(info)}
           PY
-          swift mac/BiliPage.swift "$BDOWNLOAD_BILI_LIVE" 1 | python3 "$RUNNER_TEMP/probe.py"
+          cat > "$RUNNER_TEMP/verify.py" <<'PY'
+          import os, sys, json, subprocess, re
+          d=json.load(sys.stdin)
+          print('Probe web',d['play']['data'].get('check'))
+          t=os.environ['RUNNER_TEMP']
+          r=subprocess.run([t+'/tools/yt-dlp','--ignore-config','--no-cache-dir','--no-plugin-dirs','--plugin-dirs',t+'/plugins','--simulate','bdownload:'+os.environ['BDOWNLOAD_BILI_LIVE']+':'+str(d['state']['cid'])],capture_output=True,text=True)
+          print('Probe result',r.returncode,re.findall(r'HTTP Error [0-9]+|ERROR:|Unsupported url|[a-zA-Z]+Error|Unable to download video info[ ,0-9:]*',r.stderr))
+          for s in r.stdout.splitlines():
+              if s.startswith("Probe library"):print(s[:140])
+          PY
+          "$RUNNER_TEMP/tools/bili-page" "$BDOWNLOAD_BILI_LIVE" 1 | python3 "$RUNNER_TEMP/verify.py"
