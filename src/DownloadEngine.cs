@@ -205,6 +205,8 @@ internal sealed partial class DownloadEngine(string tools, HttpMessageHandler? h
         if (Has("Permission denied", "Access is denied", "Errno 13")) return "没有写入权限，请选择可写的保存目录。";
         if (Has("too long", "WinError 206")) return "文件路径过长，请选择更短的保存目录。";
         if (name == "ffprobe") return "文件校验未通过，请检查已有文件或更换目录重试。";
+        if (name == "yt-dlp" && Has("HTTP Error 412", "HTTP 412", "412 Precondition Failed"))
+            return "B 站暂时拒绝了当前网络的请求（HTTP 412）。请在同一网络用浏览器确认可以播放，稍后再试。";
         if (Has("412", "429", "403", "-352", "risk control")) return "站点暂时拒绝了请求，请稍后重试，并确认网页可以正常播放。";
         if (Has("login", "sign in", "premium", "member", "paywall", "payment", "purchase", "会员", "登录"))
             return "此视频可能需要登录或付费权限，本工具仅下载公开可访问的内容。";

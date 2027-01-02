@@ -55,7 +55,7 @@ internal static class EngineChecks
 
         foreach (var (error, hint) in new[] {
             ("[Errno 28] No space left on device", "空间"), ("[WinError 5] Access is denied", "权限"),
-            ("HTTP Error 412", "稍后"), ("Login required", "登录"), ("Connection timed out", "网络"),
+            ("HTTP Error 412", "HTTP 412"), ("Login required", "登录"), ("Connection timed out", "网络"),
             ("Video not found", "不可用"), ("Postprocessing failed", "合并") })
             Check(DownloadEngine.DescribeError("yt-dlp", error).Contains(hint), "Translation of " + error);
         Check(!DownloadEngine.DescribeError("yt-dlp", "ERROR: Bad response https://cdn.example/?token=secret")

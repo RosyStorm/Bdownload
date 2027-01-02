@@ -168,21 +168,22 @@ internal static class UpdateInstaller
         done
         if kill -0 "$BD_PARENT" 2>/dev/null; then exit 1; fi
 
+        # macOS ships Bash 3.2. Never rely on errexit for compound [[ ... ]] tests.
         inspect() {
             local bundle=$1 plist=$1/Contents/Info.plist
-            [[ -d "$bundle" && ! -L "$bundle" ]]
-            [[ "$(plutil -extract CFBundleIdentifier raw -o - "$plist")" == io.github.rosystorm.Bdownload ]]
-            [[ "$(plutil -extract CFBundleExecutable raw -o - "$plist")" == Bdownload ]]
-            lipo "$bundle/Contents/MacOS/Bdownload" -verify_arch "$BD_CPU"
-            codesign --verify --deep --strict "$bundle"
+            [[ -d "$bundle" && ! -L "$bundle" ]] || exit 1
+            [[ "$(plutil -extract CFBundleIdentifier raw -o - "$plist")" == io.github.rosystorm.Bdownload ]] || exit 1
+            [[ "$(plutil -extract CFBundleExecutable raw -o - "$plist")" == Bdownload ]] || exit 1
+            lipo "$bundle/Contents/MacOS/Bdownload" -verify_arch "$BD_CPU" || exit 1
+            codesign --verify --deep --strict "$bundle" || exit 1
         }
         check_new() {
             inspect "$1"
             local plist=$1/Contents/Info.plist
-            [[ "$(plutil -extract CFBundleShortVersionString raw -o - "$plist")" == "$BD_VERSION" ]]
-            [[ "$(plutil -extract CFBundleVersion raw -o - "$plist")" == "$BD_VERSION" ]]
+            [[ "$(plutil -extract CFBundleShortVersionString raw -o - "$plist")" == "$BD_VERSION" ]] || exit 1
+            [[ "$(plutil -extract CFBundleVersion raw -o - "$plist")" == "$BD_VERSION" ]] || exit 1
             for tool in ffmpeg ffprobe yt-dlp; do
-                lipo "$1/Contents/Helpers/$tool" -verify_arch "$BD_CPU"
+                lipo "$1/Contents/Helpers/$tool" -verify_arch "$BD_CPU" || exit 1
             done
         }
 
@@ -214,7 +215,7 @@ internal static class UpdateInstaller
         image="$work/update.dmg"
         cp "$BD_PACKAGE" "$image"
         digest=$(shasum -a 256 < "$image")
-        [[ "$digest" == "$BD_SHA256 "* ]]
+        [[ "${digest%% *}" == "$BD_SHA256" ]] || exit 1
         hdiutil verify "$image"
         hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$image"
         mounted=1
@@ -225,7 +226,7 @@ internal static class UpdateInstaller
         check_new "$work/new.app"
         # A manual installation made after this worker started takes precedence.
         inspect "$BD_TARGET"
-        [[ "$(plutil -extract CFBundleShortVersionString raw -o - "$BD_TARGET/Contents/Info.plist")" == "$BD_ORIGINAL" ]]
+        [[ "$(plutil -extract CFBundleShortVersionString raw -o - "$BD_TARGET/Contents/Info.plist")" == "$BD_ORIGINAL" ]] || exit 1
         mv "$BD_TARGET" "$work/previous.app"
         mv "$work/new.app" "$BD_TARGET"
         check_new "$BD_TARGET"
