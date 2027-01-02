@@ -46,4 +46,6 @@ jobs:
       - name: Download and decode the complete video and audio
         env:
           BDOWNLOAD_BILI_LIVE: ${{ secrets.BDOWNLOAD_BILI_CHECK_171 }}
-        run: dotnet mac-tests/bin/Release/net8.0/MacChecks.dll "$RUNNER_TEMP/tools" --bili-live
+        run: |
+          "$RUNNER_TEMP/tools/bili-page" "$BDOWNLOAD_BILI_LIVE" 1 >/dev/null || echo "Public page probe failed"
+          dotnet mac-tests/bin/Release/net8.0/MacChecks.dll "$RUNNER_TEMP/tools" --bili-live

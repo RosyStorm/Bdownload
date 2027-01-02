@@ -48,14 +48,14 @@ final class PublicPage: NSObject, WKNavigationDelegate {
         return values.isEmpty ? page == 1 : values.count == 1 && values[0].value == String(page)
     }
 
-    private func finish(_ code: Int32, _ output: String? = nil) -> Never {
+    private func finish(_ code: Int32, _ output: String? = nil, reason: String = "") -> Never {
         view.navigationDelegate = nil
         view.stopLoading()
         view = nil
         if let output = output {
             FileHandle.standardOutput.write(Data((output + "\n").utf8))
         } else {
-            FileHandle.standardError.write(Data("BiliPage unavailable (\(code))\n".utf8))
+            FileHandle.standardError.write(Data("BiliPage unavailable (\(code)) \(reason)\n".utf8))
         }
         exit(code)
     }
@@ -65,7 +65,7 @@ final class PublicPage: NSObject, WKNavigationDelegate {
         guard action.targetFrame?.isMainFrame == true else { decisionHandler(.cancel); return }
         guard action.request.httpMethod == "GET", trusted(action.request.url) else {
             decisionHandler(.cancel)
-            finish(3)
+            finish(3, reason: "navigation")
         }
         accepted = false
         generation += 1
@@ -77,7 +77,10 @@ final class PublicPage: NSObject, WKNavigationDelegate {
         guard response.isForMainFrame, let http = response.response as? HTTPURLResponse,
               trusted(http.url), http.statusCode == 200, http.mimeType == "text/html" else {
             decisionHandler(.cancel)
-            if response.isForMainFrame { finish(3) }
+            if response.isForMainFrame {
+                let status = (response.response as? HTTPURLResponse)?.statusCode ?? 0
+                finish(3, reason: "page HTTP \(status)")
+            }
             return
         }
         accepted = true
@@ -89,25 +92,28 @@ final class PublicPage: NSObject, WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
-                 withError error: Error) { finish(3) }
+                 withError error: Error) { finish(3, reason: "load \((error as NSError).code)") }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!,
-                 withError error: Error) { finish(3) }
-    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { finish(3) }
+                 withError error: Error) { finish(3, reason: "document \((error as NSError).code)") }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { finish(3, reason: "terminated") }
 
     private func inspect(_ attempt: Int) {
         guard accepted, attempt == generation, trusted(view.url) else { return }
         view.evaluateJavaScript(Self.extract) { value, error in
             guard self.accepted, attempt == self.generation, self.trusted(self.view.url) else { return }
             if let json = value as? String {
+                if ["denied", "restricted", "page", "identity"].contains(json) {
+                    self.finish(4, reason: json)
+                }
                 guard json.utf8.count <= 2_097_152,
                       let result = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String:Any],
                       let video = result["state"] as? [String:Any],
                       let current = video["p"] as? Int, current == Int(self.page),
-                      result["play"] is [String:Any] else { self.finish(4) }
+                      result["play"] is [String:Any] else { self.finish(4, reason: "metadata") }
                 if self.videoID.hasPrefix("BV") {
-                    guard video["bvid"] as? String == self.videoID else { self.finish(4) }
+                    guard video["bvid"] as? String == self.videoID else { self.finish(4, reason: "BV") }
                 } else {
-                    guard String(describing: video["aid"] ?? "") == String(self.videoID.dropFirst(2)) else { self.finish(4) }
+                    guard String(describing: video["aid"] ?? "") == String(self.videoID.dropFirst(2)) else { self.finish(4, reason: "aid") }
                 }
                 self.finish(0, json)
             }
@@ -129,11 +135,11 @@ final class PublicPage: NSObject, WKNavigationDelegate {
             if (!video || !video.title || !video.bvid || !video.aid || !video.pages?.length) return null;
             if (video.state !== 0 || !video.rights || [video.is_private, video.is_upower_exclusive,
                 video.is_upower_preview, video.rights.pay, video.rights.is_stein_gate,
-                video.rights.ugc_pay, video.rights.only_vip_download].some(deny)) return "denied";
+                video.rights.ugc_pay, video.rights.only_vip_download].some(deny)) return "restricted";
             const page = Number(root.p || 1), current = video.pages[page - 1];
             if (!current || Number(current.page) !== page || !current.cid ||
-                String(current.cid) !== String(root.cid) || root.bvid !== video.bvid ||
-                String(root.aid) !== String(video.aid)) return "denied";
+                String(current.cid) !== String(root.cid)) return "page";
+            if (root.bvid !== video.bvid || String(root.aid) !== String(video.aid)) return "identity";
             const take = (object, keys) => Object.fromEntries(keys.filter(k => object?.[k] !== undefined).map(k => [k,object[k]]));
             const state = take(video, ["bvid","aid","title","duration","videos","state","is_private",
                 "is_upower_exclusive","is_upower_preview"]);
