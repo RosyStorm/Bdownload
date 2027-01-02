@@ -53,5 +53,15 @@ jobs:
           exec "$RUNNER_TEMP/tools/bili-page-native" "$@" 2> >(tee "$RUNNER_TEMP/page-status" >&2)
           SH
           chmod +x "$RUNNER_TEMP/tools/bili-page"
-          trap 'grep -E "^BiliPage unavailable" "$RUNNER_TEMP/page-status" || true' EXIT
+          mv "$RUNNER_TEMP/tools/yt-dlp" "$RUNNER_TEMP/tools/yt-real"
+          cat > "$RUNNER_TEMP/tools/yt-dlp" <<'SH'
+          #!/bin/bash
+          if [[ " $* " == *" --load-info-json "* ]]; then
+             python3 -c 'import json,sys; data=json.load(sys.stdin);data.pop("webpage_url",None);print(json.dumps(data))' | "$RUNNER_TEMP/tools/yt-real" "$@" 2> >(tee "$RUNNER_TEMP/result" >&2)
+          else
+             exec "$RUNNER_TEMP/tools/yt-real" "$@"
+          fi
+          SH
+          chmod +x "$RUNNER_TEMP/tools/yt-dlp"
+          trap 'grep -E "^BiliPage unavailable" "$RUNNER_TEMP/page-status" || true; grep -Eio "HTTP (Error )?[0-9]{3}|not available|unable to download|unable to extract|unsupported|invalid|missing|Traceback|[a-z]+Error|not found|requested format|permission denied|file name too long|already exists|failed to|line [0-9]{1,5}," "$RUNNER_TEMP/result" | head -30 || true' EXIT
           dotnet mac-tests/bin/Release/net8.0/MacChecks.dll "$RUNNER_TEMP/tools" --bili-live
