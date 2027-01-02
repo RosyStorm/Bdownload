@@ -30,6 +30,7 @@ final class PublicPage: NSObject, WKNavigationDelegate {
     func load() {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
+        config.userContentController.addUserScript(WKUserScript(source: Self.playerData, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
         config.mediaTypesRequiringUserActionForPlayback = .audio
         view = WKWebView(frame: CGRect(x: 0, y: 0, width: 900, height: 600), configuration: config)
@@ -120,6 +121,52 @@ final class PublicPage: NSObject, WKNavigationDelegate {
         }
     }
 
+    // Keep the two public video responses the embedded player already loaded.
+    // No extra API calls, credentials, account data or outside browsing context.
+    private static let playerData = #"""
+        (() => {
+            if (location.origin !== "https://player.bilibili.com" || location.pathname !== "/player.html") return;
+            const records = Object.create(null);
+            Object.defineProperty(window, "__bdPublicData", {value: records});
+            function match(raw) {
+                try {
+                    const url = new URL(raw);
+                    if (url.origin !== "https://api.bilibili.com" || url.username || url.password) return null;
+                    const view = url.pathname === "/x/web-interface/wbi/view/detail";
+                    if (!view && url.pathname !== "/x/player/wbi/playurl") return null;
+                    const q = url.searchParams;
+                    return {kind:view ? "view" : "play", aid:q.get("aid") || q.get("avid"),
+                        bvid:q.get("bvid"), cid:q.get("cid")};
+                } catch { return null; }
+            }
+            function keep(key, body) {
+                if (!key || !body) return;
+                if (key.kind === "view") records.view = {code:body.code, video:body.data?.View};
+                else records.play = {code:body.code, data:body.data, ...key};
+            }
+            const send = XMLHttpRequest.prototype.send;
+            XMLHttpRequest.prototype.send = function(...args) {
+                this.addEventListener("load", function() {
+                    if (this.status !== 200) return;
+                    const key = match(this.responseURL);
+                    if (!key) return;
+                    try { keep(key, this.responseType === "json" ? this.response : JSON.parse(this.responseText)); } catch {}
+                }, {once:true});
+                return send.apply(this, args);
+            };
+            const fetch = window.fetch;
+            window.fetch = function(...args) {
+                const result = fetch.apply(this, args);
+                result.then(r => {
+                    if (!r.ok) return;
+                    const key = match(r.url);
+                    if (key) return r.clone().json().then(body => keep(key, body));
+                }).catch(() => {});
+                return result;
+            };
+        })()
+        """#
+
     // Keep the viewer's profile, tokens outside playback URLs, comments, recommendations
     // and history out of the process pipe. This expression never executes caller input.
     private static let extract = #"""
@@ -129,34 +176,12 @@ final class PublicPage: NSObject, WKNavigationDelegate {
             const root = player.getManifest();
             if (!root?.bvid || !root.aid || !root.cid) return "waiting manifest";
             if (root.seasonId || root.episodeId) return "restricted";
-            const cache = window.__bdPublicData ??= Object.create(null);
-            const read = (path, media) => {
-                if (path in cache) return cache[path];
-                for (const item of performance.getEntriesByType("resource")) {
-                    const url = new URL(item.name);
-                    if (url.origin !== "https://api.bilibili.com" || url.pathname !== path ||
-                        url.username || url.password || !["fetch","xmlhttprequest"].includes(item.initiatorType)) continue;
-                    const q = url.searchParams;
-                    if (q.get("bvid") !== root.bvid && (q.get("aid") || q.get("avid")) !== String(root.aid)) continue;
-                    if (media && q.get("cid") !== String(root.cid)) continue;
-                    cache[path] = null;
-                    fetch(url, {redirect:"error", credentials:"include"}).then(r => r.ok ? r.json() : {code:r.status})
-                        .then(info => cache[path] = info).catch(() => cache[path] = {code:9999});
-                    break;
-                }
-                return null;
-            };
-            const meta = read("/x/web-interface/wbi/view/detail", false);
-            if (meta && meta.code !== 0) return "waiting meta " + Math.abs(Number(meta.code));
-            const video = meta?.data?.View;
-            const active = player.getMediaInfo?.()?.playUrl;
-            const play = active?.dash ? {code:0,data:active} : read("/x/player/wbi/playurl", true);
-            if (!video || !play) return "waiting " + [meta?.code ?? "meta",!!video,!!play,typeof active,
-                Object.keys(active||{}).filter(k=>/^[a-zA-Z]+$/.test(k)).slice(0,9), ...Object.keys(cache).map(k=>k.includes("view")?"view":"play")].join(",");
-            const data = play.data;
-            if (play.code === undefined || (play.code === 0 && !data)) return null;
+            const {view, play} = window.__bdPublicData || {};
+            if (!view || !play) return !view ? "waiting view" : "waiting play";
+            if (view.code !== 0 || play.code !== 0 || !play.data) return "denied";
+            const video = view.video, data = play.data;
+            if ((play.bvid !== root.bvid && play.aid !== String(root.aid)) || play.cid !== String(root.cid)) return "identity";
             const deny = value => ![undefined, null, false, "false", 0, "0", ""].includes(value);
-            if (play.code !== 0 || !data || Number(root.error?.code || 0) !== 0) return "waiting play " + Math.abs(Number(play.code));
             if ([data.is_preview, data.need_login, data.needLogin, data.need_pay, data.drm_type, data.is_drm].some(deny)) return "denied";
             if (!video || !video.title || !video.bvid || !video.aid || !video.pages?.length) return null;
             if (video.state !== 0 || !video.rights || [video.is_private, video.is_upower_exclusive,

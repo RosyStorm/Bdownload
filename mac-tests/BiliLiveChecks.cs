@@ -91,6 +91,11 @@ internal sealed class BiliLiveChecks(string label) : IProgress<Transfer>
             {
                 OperationCanceledException => "timeout",
                 HttpRequestException { StatusCode: { } code } => $"HTTP {(int)code}",
+                _ when e.Message.Contains("系统 WebKit") => "WebKit unavailable",
+                _ when e.Message.Contains("公开播放版本") => "unavailable player",
+                _ when e.Message.Contains("公开音视频") => "invalid metadata",
+                _ when e.Message.Contains("拒绝了请求") => "transfer denied",
+                _ when e.Message.Contains("所需的音视频轨道") => "format unavailable",
                 _ when e.Message.Contains("HTTP 412") => "HTTP 412",
                 _ => e.GetType().Name
             };
