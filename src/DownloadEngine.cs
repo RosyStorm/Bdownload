@@ -154,12 +154,17 @@ internal sealed partial class DownloadEngine(string tools, HttpMessageHandler? h
         async Task<string> ReadErrors()
         {
             string last = "", error = "";
+            bool rejected = false;
             while (await process.StandardError.ReadLineAsync() is { } line)
             {
                 if (line.Length > 0) last = line;
-                if (line.StartsWith("ERROR:", StringComparison.Ordinal)) error = line;
+                if (line.StartsWith("ERROR:", StringComparison.Ordinal))
+                {
+                    error = line;
+                    if (name == "yt-dlp" && DescribeError(name, line) == Bili412) rejected = true;
+                }
             }
-            return error.Length == 0 ? last : error;
+            return DescribeError(name, error.Length == 0 ? last : error, rejected);
         }
         var errors = ReadErrors();
         try
@@ -170,7 +175,7 @@ internal sealed partial class DownloadEngine(string tools, HttpMessageHandler? h
             await process.WaitForExitAsync(token);
             var reason = await errors;
             token.ThrowIfCancellationRequested();
-            if (process.ExitCode != 0) throw new InvalidDataException(DescribeError(name, reason));
+            if (process.ExitCode != 0) throw new InvalidDataException(reason);
         }
         catch
         {
@@ -201,13 +206,14 @@ internal sealed partial class DownloadEngine(string tools, HttpMessageHandler? h
         return (text, percent);
     }
 
-    internal static string DescribeError(string name, string details)
+    internal static string DescribeError(string name, string details, bool prior412 = false)
     {
         bool Has(params string[] words) => words.Any(s => details.Contains(s, StringComparison.OrdinalIgnoreCase));
         if (Has("No space left", "disk full", "112]")) return "磁盘空间不足，请清理空间或更换保存目录。";
         if (Has("Permission denied", "Access is denied", "Errno 13")) return "没有写入权限，请选择可写的保存目录。";
         if (Has("too long", "WinError 206")) return "文件路径过长，请选择更短的保存目录。";
         if (name == "ffprobe") return "文件校验未通过，请检查已有文件或更换目录重试。";
+        if (name == "bili-page" && Has("(4) denied", "(4) restricted")) return "此视频未提供可下载的公开播放版本。";
         if (name == "bili-page") return "B 站返回 HTTP 412，系统 WebKit 也未取得公开播放信息。请在同一网络检查网页能否播放，稍后再试。";
         if (name == "yt-dlp" && Has("HTTP Error 412", "HTTP 412", "412 Precondition Failed", "blocked by server (412)"))
             return Bili412;
@@ -221,6 +227,7 @@ internal sealed partial class DownloadEngine(string tools, HttpMessageHandler? h
         if (Has("timed out", "timeout", "connection", "network", "getaddrinfo", "certificate"))
             return "网络连接失败，请检查网络及代理设置后重试。";
         if (Has("ffmpeg", "postprocessing")) return "音视频合并失败，请检查磁盘空间及 tools 目录中的 FFmpeg。";
+        if (name == "yt-dlp" && prior412) return Bili412;
         var clean = Regex.Replace(details, @"https?://\S+", "[链接]").Replace("ERROR: ", "").Trim();
         return clean.Length == 0 ? "下载失败，请确认链接有效并稍后重试。" : "下载失败 · " + clean[..Math.Min(220, clean.Length)];
     }

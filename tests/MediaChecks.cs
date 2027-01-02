@@ -137,6 +137,32 @@ internal static class MediaChecks
         {
             id, title = "同名视频", extractor = "bilibili", extractor_key = "BiliBili", duration = 1, formats
         };
+        // Exercise the WebKit hand-off via stdin using only the two generated local streams.
+        var piped = new DownloadRequest("https://www.bilibili.com/video/BV1gE411a7hi?p=1",
+            Path.Combine(folder, "播放页管道"), 0, false);
+        var received = new Capture();
+        await engine.DownloadBiliPartsAsync(piped, received, token, (partials, ready) =>
+            DownloadEngine.Arguments(piped, piped.Link, tools, partials, ready).SkipLast(2)
+                .Concat(["--no-clean-info-json", "--enable-file-urls", "--load-info-json", "-"]),
+            JsonSerializer.Serialize(Part("P1", video, Audio(sound))));
+        var outputFile = received.Results.Single().File!;
+        Check(DownloadEngine.IsOutputFile(piped.Folder, outputFile) &&
+            Directory.EnumerateFiles(piped.Folder, "*", SearchOption.AllDirectories).Count() == 1 &&
+            (await engine.ProbeAsync(outputFile, token)).HasAudio,
+            "Piped playback metadata must produce one merged MP4 without intermediate files");
+        Console.WriteLine("Bilibili metadata via stdin produced a single merged MP4.");
+        var incomplete = piped with { Folder = Path.Combine(folder, "播放页缺音轨") };
+        try
+        {
+            await engine.DownloadBiliPartsAsync(incomplete, new Capture(), token, (partials, ready) =>
+                DownloadEngine.Arguments(incomplete, incomplete.Link, tools, partials, ready).SkipLast(2)
+                    .Concat(["--no-clean-info-json", "--enable-file-urls", "--load-info-json", "-"]),
+                JsonSerializer.Serialize(Part("P2", video)));
+            throw new Exception("WebKit merged mode must not silently publish a video-only input");
+        }
+        catch (InvalidDataException) { }
+        Check(!Directory.EnumerateFiles(incomplete.Folder, "*.mp4").Any(), "A missing soundtrack left a silent output");
+
         foreach (bool fail in new[] { false, true })
         {
             var target = Path.Combine(folder, fail ? "缺失分轨" : "多分 P");

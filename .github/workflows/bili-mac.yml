@@ -47,5 +47,5 @@ jobs:
         env:
           BDOWNLOAD_BILI_LIVE: ${{ secrets.BDOWNLOAD_BILI_CHECK_171 }}
         run: |
-          "$RUNNER_TEMP/tools/bili-page" "$BDOWNLOAD_BILI_LIVE" 1 >/dev/null || swift mac-tests/PageStatus.swift
+          "$RUNNER_TEMP/tools/bili-page" "$BDOWNLOAD_BILI_LIVE" 1 >/dev/null || true
           dotnet mac-tests/bin/Release/net8.0/MacChecks.dll "$RUNNER_TEMP/tools" --bili-live

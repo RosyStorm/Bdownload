@@ -133,8 +133,7 @@ internal sealed partial class DownloadEngine
             }
             else AddTracks("audio", true);
 
-            var duration = Number(Field(data, "timelength").ToString()) / 1000;
-            if (duration <= 0) duration = Positive(selected, "duration");
+            var duration = Math.Max(Number(Field(data, "timelength").ToString()) / 1000, Positive(selected, "duration"));
             var caption = CleanText(Value(state, "title"));
             if (caption.Length == 0 || duration <= 0) throw new InvalidDataException(NoPublicMedia);
             bool multi = pages.GetArrayLength() > 1;

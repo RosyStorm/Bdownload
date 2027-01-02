@@ -80,7 +80,8 @@ internal sealed partial class DownloadEngine
                     if (format <= 0) throw new InvalidDataException("未能确定保存文件名。");
                     part.Target = Path.Combine(request.Folder, name[..format] + ".mp4");
                     var codecs = Field(data, "formats.:.acodec");
-                    part.HasAudio = Get("acodec") is not ("" or "none" or "unknown") ||
+                    part.HasAudio = (playInfo != null && request.Mode == OutputMode.Merged) ||
+                        Get("acodec") is not ("" or "none" or "unknown") ||
                         (codecs.ValueKind == JsonValueKind.Array &&
                          codecs.EnumerateArray().Any(c => c.ToString() is not ("" or "none" or "unknown")));
                     // Stop before transferring a large single item a second time. ExecuteAsync closes the child.

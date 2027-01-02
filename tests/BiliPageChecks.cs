@@ -13,6 +13,10 @@ internal static class BiliPageChecks
 
     internal static void Run()
     {
+        Check(DownloadEngine.DescribeError("yt-dlp", "ERROR: extraction failed", prior412: true)
+            == DownloadEngine.DescribeError("yt-dlp", "ERROR: HTTP Error 412"), "Keep earlier HTTP 412");
+        Check(!DownloadEngine.DescribeError("yt-dlp", "ERROR: login required", prior412: true)
+            .Contains("412"), "Preserve explicit login requirements");
         var fixture = JsonSerializer.SerializeToNode(new
         {
             play = new
@@ -20,6 +24,8 @@ internal static class BiliPageChecks
                 code = 0,
                 data = new
                 {
+                    // A shorter playback response must not lower the expected full length.
+                    timelength = 3000,
                     dash = new
                     {
                         video = new[] { new { baseUrl = Video, width = 1280, height = 720, codecs = "avc1.64001F" } },

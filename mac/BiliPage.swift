@@ -14,6 +14,7 @@ _ = app.setActivationPolicy(.accessory)
 final class PublicPage: NSObject, WKNavigationDelegate {
     private let videoID: String
     private let page: Int32
+    private let playerURL: URL
     private var view: WKWebView!
     private var accepted = false
     private var generation = 0
@@ -21,6 +22,8 @@ final class PublicPage: NSObject, WKNavigationDelegate {
     init(videoID: String, page: Int32) {
         self.videoID = videoID
         self.page = page
+        let key = videoID.hasPrefix("BV") ? "bvid=\(videoID)" : "aid=\(videoID.dropFirst(2))"
+        self.playerURL = URL(string: "https://player.bilibili.com/player.html?\(key)&page=\(page)")!
         super.init()
     }
 
@@ -28,24 +31,16 @@ final class PublicPage: NSObject, WKNavigationDelegate {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
-        config.mediaTypesRequiringUserActionForPlayback = .all
+        config.mediaTypesRequiringUserActionForPlayback = .audio
         view = WKWebView(frame: CGRect(x: 0, y: 0, width: 900, height: 600), configuration: config)
         view.navigationDelegate = self
-        let query = page == 1 ? "" : "?p=\(page)"
-        let url = URL(string: "https://m.bilibili.com/video/\(videoID)\(query)")!
-        view.load(URLRequest(url: url))
-        DispatchQueue.main.asyncAfter(deadline: .now() + 25) { self.finish(5) }
+        view.load(URLRequest(url: playerURL))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 25) { self.finish(5, reason: self.latest) }
     }
 
     private func trusted(_ url: URL?) -> Bool {
-        guard let url = url, let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              parts.scheme == "https", parts.port == nil || parts.port == 443,
-              parts.user == nil, parts.password == nil,
-              parts.host == "m.bilibili.com" || parts.host == "www.bilibili.com",
-              parts.percentEncodedPath == "/video/\(videoID)" || parts.percentEncodedPath == "/video/\(videoID)/"
-        else { return false }
-        let values = (parts.queryItems ?? []).filter { $0.name == "p" }
-        return values.isEmpty ? page == 1 : values.count == 1 && values[0].value == String(page)
+        // Only the exact player document for this clip and page can return metadata.
+        return url?.absoluteString == playerURL.absoluteString
     }
 
     private func finish(_ code: Int32, _ output: String? = nil, reason: String = "") -> Never {
@@ -97,11 +92,15 @@ final class PublicPage: NSObject, WKNavigationDelegate {
                  withError error: Error) { finish(3, reason: "document \((error as NSError).code)") }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { finish(3, reason: "terminated") }
 
+    private var latest = ""
     private func inspect(_ attempt: Int) {
         guard accepted, attempt == generation, trusted(view.url) else { return }
         view.evaluateJavaScript(Self.extract) { value, error in
             guard self.accepted, attempt == self.generation, self.trusted(self.view.url) else { return }
-            if let json = value as? String {
+            if error != nil { self.latest = "script" }
+            if let json = value as? String, json.range(of: #"^waiting [a-zA-Z0-9 ,]{1,200}$"#, options:.regularExpression) != nil {
+                self.latest = json
+            } else if let json = value as? String {
                 if ["denied", "restricted", "page", "identity"].contains(json) {
                     self.finish(4, reason: json)
                 }
@@ -125,9 +124,36 @@ final class PublicPage: NSObject, WKNavigationDelegate {
     // and history out of the process pipe. This expression never executes caller input.
     private static let extract = #"""
         (() => {
-            const root = window.__INITIAL_STATE__, play = window.__playinfo__;
-            if (!root || !play) return null;
-            const video = root.videoData, data = play.data;
+            const player = window.player;
+            if (!player?.getManifest) return null;
+            const root = player.getManifest();
+            if (!root?.bvid || !root.aid || !root.cid) return "waiting manifest";
+            if (root.seasonId || root.episodeId) return "restricted";
+            const cache = window.__bdPublicData ??= Object.create(null);
+            const read = (path, media) => {
+                if (path in cache) return cache[path];
+                for (const item of performance.getEntriesByType("resource")) {
+                    const url = new URL(item.name);
+                    if (url.origin !== "https://api.bilibili.com" || url.pathname !== path ||
+                        url.username || url.password || !["fetch","xmlhttprequest"].includes(item.initiatorType)) continue;
+                    const q = url.searchParams;
+                    if (q.get("bvid") !== root.bvid && (q.get("aid") || q.get("avid")) !== String(root.aid)) continue;
+                    if (media && q.get("cid") !== String(root.cid)) continue;
+                    cache[path] = null;
+                    fetch(url, {redirect:"error", credentials:"omit"}).then(r => r.ok ? r.json() : {code:-1})
+                        .then(info => cache[path] = info).catch(() => cache[path] = {code:-1});
+                    break;
+                }
+                return null;
+            };
+            const meta = read("/x/web-interface/wbi/view/detail", false);
+            if (meta && meta.code !== 0) return "denied";
+            const video = meta?.data?.View;
+            const active = player.getMediaInfo?.()?.playUrl;
+            const play = active?.dash ? {code:0,data:active} : read("/x/player/wbi/playurl", true);
+            if (!video || !play) return "waiting " + [meta?.code ?? "meta",!!video,!!play,typeof active,
+                Object.keys(active||{}).filter(k=>/^[a-zA-Z]+$/.test(k)).slice(0,9), ...Object.keys(cache).map(k=>k.includes("view")?"view":"play")].join(",");
+            const data = play.data;
             if (play.code === undefined || (play.code === 0 && !data)) return null;
             const deny = value => ![undefined, null, false, "false", 0, "0", ""].includes(value);
             if (play.code !== 0 || !data || Number(root.error?.code || 0) !== 0 ||
