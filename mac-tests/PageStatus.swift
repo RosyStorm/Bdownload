@@ -54,6 +54,17 @@ final class Inspector: NSObject, WKNavigationDelegate {
                 }
                 const host = u => {try{return new URL(u).hostname}catch{return ''}};
                 const tracks = [...(data.dash?.audio || []),...(data.dash?.video || []),...(data.durl || [])];
+                if (window.player && location.hostname === 'player.bilibili.com') {
+                    const player = window.player;
+                    const operations = [...Object.keys(player), ...Object.getOwnPropertyNames(Object.getPrototypeOf(player))].filter(k=>/^(get|is)[a-zA-Z]+$/.test(k));
+                    const fields = {};
+                    for (const name of ['getVideoInfo','getMediaInfo','getManifest','getState','getPlayInfo','getPlayerState','getVideoData','getPlayUrl','getCurrentVideo','getVideoMessage']) {
+                      if (typeof player[name] !== 'function' || player[name].length) continue;
+                      try { const result = player[name](); fields[name] = keys(result); } catch {}
+                    }
+                    const endpoints = performance.getEntriesByType('resource').map(r=>new URL(r.name)).filter(u=>u.hostname==='api.bilibili.com').map(u=>u.pathname).filter(v=>/^\\/[a-zA-Z/.0-9_-]{1,90}$/.test(v));
+                    return JSON.stringify({operations,fields, endpoints:[...new Set(endpoints)].slice(0,30)});
+                }
                 return JSON.stringify({
                  host:location.hostname, state:keys(state), fields, play:keys(p), data:keys(data), code:p.code,
                  dash:keys(data.dash), first:keys(tracks[0]), mediaHosts:[...new Set(tracks.map(t=>host(t.baseUrl||t.base_url||t.url)))].slice(0,6),
