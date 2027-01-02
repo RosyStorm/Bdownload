@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 
@@ -34,8 +35,18 @@ internal sealed class BiliLiveChecks(string label) : IProgress<Transfer>
     internal static async Task<int> RunAsync(string tools)
     {
         const string variable = "BDOWNLOAD_BILI_LIVE";
+        const string minimumVariable = "BDOWNLOAD_BILI_MIN_HEIGHT";
         var input = Environment.GetEnvironmentVariable(variable) ?? "";
+        var threshold = Environment.GetEnvironmentVariable(minimumVariable);
         Environment.SetEnvironmentVariable(variable, null);
+        Environment.SetEnvironmentVariable(minimumVariable, null);
+        int minimum = 0;
+        if (!string.IsNullOrEmpty(threshold) &&
+            (!int.TryParse(threshold, NumberStyles.None, CultureInfo.InvariantCulture, out minimum) || minimum < 1))
+        {
+            Console.Error.WriteLine($"Set {minimumVariable} to a positive pixel count or leave it unset.");
+            return 2;
+        }
         var ids = input.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Distinct().ToArray();
         if (ids.Length == 0 || ids.Any(id => !Regex.IsMatch(id, @"\ABV[A-Za-z0-9]{10}\z")))
         {
@@ -44,17 +55,23 @@ internal sealed class BiliLiveChecks(string label) : IProgress<Transfer>
         }
 
         var engine = new DownloadEngine(tools);
+        int[] qualities = minimum > 0 ? [0, 1080] : [0];
+        int total = ids.Length * qualities.Length;
         int passed = 0;
         for (int i = 0; i < ids.Length; i++)
         {
-            var check = new BiliLiveChecks($"Bilibili #{i + 1} ({RuntimeInformation.ProcessArchitecture})");
-            if (await check.CheckAsync(engine, tools, ids[i])) passed++;
+            foreach (var quality in qualities)
+            {
+                var mode = quality == 0 ? "best" : $"{quality}p";
+                var check = new BiliLiveChecks($"Bilibili #{i + 1} ({RuntimeInformation.ProcessArchitecture}, {mode})");
+                if (await check.CheckAsync(engine, tools, ids[i], quality, minimum)) passed++;
+            }
         }
-        Console.WriteLine($"{passed}/{ids.Length} Bilibili live downloads passed");
-        return passed == ids.Length ? 0 : 1;
+        Console.WriteLine($"{passed}/{total} Bilibili live downloads passed");
+        return passed == total ? 0 : 1;
     }
 
-    private async Task<bool> CheckAsync(DownloadEngine engine, string tools, string id)
+    private async Task<bool> CheckAsync(DownloadEngine engine, string tools, string id, int quality, int minimum)
     {
         try
         {
@@ -66,7 +83,7 @@ internal sealed class BiliLiveChecks(string label) : IProgress<Transfer>
             try
             {
                 Console.WriteLine($"{label} {stage}");
-                await engine.DownloadAsync(new DownloadRequest(link, dir.FullName, 0, false), this, token);
+                await engine.DownloadAsync(new DownloadRequest(link, dir.FullName, quality, false), this, token);
                 Step("output");
                 if (outputs != 1 || file == null || !DownloadEngine.IsOutputFile(dir.FullName, file) ||
                     Directory.EnumerateFiles(dir.FullName, "*", SearchOption.AllDirectories).Count() != 1)
@@ -74,11 +91,19 @@ internal sealed class BiliLiveChecks(string label) : IProgress<Transfer>
 
                 Step("ffprobe");
                 info = await engine.ProbeAsync(file, token);
+                var dimensions = Regex.Match(info.Resolution, @"\A([1-9][0-9]*) × ([1-9][0-9]*)\z");
                 if (!info.HasAudio || info.Duration <= TimeSpan.Zero || info.Size <= 0 ||
-                    !Regex.IsMatch(info.Resolution, @"\A[1-9][0-9]* × [1-9][0-9]*\z"))
+                    !dimensions.Success || !int.TryParse(dimensions.Groups[1].Value, out int width) ||
+                    !int.TryParse(dimensions.Groups[2].Value, out int height))
                     throw new InvalidDataException();
                 Step("decode");
                 await DecodeAsync(tools, file, token);
+                // The shorter edge identifies the resolution tier for both landscape and portrait.
+                if (Math.Min(width, height) < minimum)
+                {
+                    Console.WriteLine($"FAIL {label} decoded {info.Resolution}, expected short edge >= {minimum}px");
+                    return false;
+                }
             }
             finally { dir.Delete(true); }
 

@@ -4,7 +4,7 @@ import AppKit
 import WebKit
 
 let args = CommandLine.arguments
-guard args.count == 3,
+guard args.count == 4, ["basic", "hd", "best"].contains(args[3]),
       args[1].range(of: #"\A(?:BV[0-9a-zA-Z]{10}|av[1-9][0-9]{0,17})\z"#, options: .regularExpression) != nil,
       let page = Int32(args[2]), page > 0, String(page) == args[2] else { exit(2) }
 
@@ -125,7 +125,7 @@ final class PublicPage: NSObject, WKNavigationDelegate {
     }
 
     // Keep the two public video responses the embedded player already loaded.
-    // No extra API calls, credentials, account data or outside browsing context.
+    // Only the separate quality check below makes a supplementary request.
     private static let playerData = #"""
         (() => {
             if (location.origin !== "https://player.bilibili.com" || location.pathname !== "/player.html") return;
@@ -174,6 +174,7 @@ final class PublicPage: NSObject, WKNavigationDelegate {
     // and history out of the process pipe. This expression never executes caller input.
     private static let extract = #"""
         (() => {
+            const preference = "\#(args[3])";
             const player = window.player;
             if (!player?.getManifest) return null;
             const root = player.getManifest();
@@ -205,19 +206,6 @@ final class PublicPage: NSObject, WKNavigationDelegate {
             if (!(data.dash?.video?.length || data.durl?.length)) return null;
             const media = take(data, ["quality","timelength","format","video_codecid","is_preview","drm_type",
                 "is_drm","need_login","needLogin","need_pay"]);
-            if (!window.__publicCheck) {
-                const tests = window.__publicCheck = [];
-                for(const path of ["player/playurl","player/wbi/playurl"]) {
-                    const url = new URL("https://api.bilibili.com/x/" + path);
-                    const query = {bvid:root.bvid, cid:root.cid,fnval:4048,qn:80,try_look:1,fourk:1};
-                    url.search = new URLSearchParams(query);
-                    fetch(url, {credentials:"include",redirect:"error"}).then(r=>r.ok ? r.json() : {code:r.status})
-                        .then(j=>tests.push([path, Number(j.code), j.data?.quality, j.data?.timelength, j.data?.is_preview, j.data?.need_login, j.data?.need_pay, j.data?.is_drm, (j.data?.dash?.video || []).map(v=>v.height)]))
-                        .catch(()=>tests.push([path, -1]));
-                }
-            }
-            if(window.__publicCheck.length < 2) return null;
-            media.check = [window.__publicCheck, (data.support_formats||[]).map(f=>[Number(f.quality),!!f.need_login,!!f.need_vip]), data.accept_quality];
             const track = t => take(t, ["id","baseUrl","base_url","backupUrl","backup_url","bandwidth",
                 "mimeType","mime_type","codecs","width","height","frameRate","frame_rate","codecid","drm_type","is_drm"]);
             if (data.dash) media.dash = {
@@ -225,6 +213,40 @@ final class PublicPage: NSObject, WKNavigationDelegate {
                 video: (data.dash.video || []).map(track),
                 audio: (data.dash.audio || []).map(track)
             };
+            // The embedded player often only offers 360p and 480p. Ask the public
+            // web player for the same part in this anonymous session. Keep the
+            // original streams if the query fails or the response is incomplete.
+            if (preference !== "basic" && media.dash?.video?.length && media.dash.audio.length) {
+                const records = window.__bdPublicData;
+                if (!records.web) {
+                    const web = records.web = {bvid:root.bvid, cid:root.cid, ready:false};
+                    const url = new URL("https://api.bilibili.com/x/player/playurl");
+                    url.search = new URLSearchParams({bvid:web.bvid, cid:web.cid, fnval:4048,
+                        qn:preference === "best" ? 120 : 80, try_look:1, fourk:1});
+                    const abort = new AbortController();
+                    const timeout = setTimeout(() => abort.abort(), 6000);
+                    fetch(url, {credentials:"include", redirect:"error", signal:abort.signal})
+                        .then(r => r.ok ? r.json() : null)
+                        .then(j => { if (j?.code === 0) web.data = j.data; })
+                        .catch(() => {})
+                        .finally(() => { clearTimeout(timeout); web.ready = true; });
+                }
+                const web = records.web, extra = web.data;
+                if (!web.ready) return null;
+                if (web.bvid === root.bvid && String(web.cid) === String(root.cid) &&
+                    extra && (!extra.bvid || extra.bvid === root.bvid) &&
+                    (!extra.cid || String(extra.cid) === String(root.cid)) &&
+                    ![extra.is_preview, extra.need_login, extra.needLogin, extra.need_pay,
+                      extra.drm_type, extra.is_drm].some(deny) &&
+                    Number(data.timelength) > 0 && Math.abs(extra.timelength - data.timelength) <= 1000 &&
+                    Array.isArray(extra.dash?.video)) {
+                    const size = t => Math.min(t.width, t.height);
+                    const base = Math.max(...media.dash.video.map(size));
+                    for (const v of extra.dash.video) {
+                        if (size(v) > base && !deny(v.drm_type) && !deny(v.is_drm)) media.dash.video.push(track(v));
+                    }
+                }
+            }
             if (data.durl) {
                 if (data.durl.some(d => deny(d.drm_type) || deny(d.is_drm))) return "denied";
                 media.durl = data.durl.map(d => take(d, ["url","backup_url","length","order","size"]));

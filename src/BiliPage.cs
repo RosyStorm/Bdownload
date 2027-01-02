@@ -33,7 +33,7 @@ internal sealed partial class DownloadEngine
             timeout.CancelAfter(TimeSpan.FromSeconds(40));
             try
             {
-                await ExecuteAsync("bili-page", [id, page.ToString(CultureInfo.InvariantCulture)], line =>
+                await ExecuteAsync("bili-page", [id, page.ToString(CultureInfo.InvariantCulture), PageQuality(request)], line =>
                 {
                     if (json != null || line.Length > 2_097_152) throw new InvalidDataException(NoPublicMedia);
                     json = line;
@@ -60,6 +60,10 @@ internal sealed partial class DownloadEngine
                 BiliPageArguments(part, helperDirectory, partials, ready), source.InfoJson);
         }
     }
+
+    internal static string PageQuality(DownloadRequest request) =>
+        request.Mode == OutputMode.AudioOnly || request.Quality is > 0 and <= 480 ? "basic" :
+        request.Quality is > 480 and <= 1080 ? "hd" : "best";
 
     // Some embedded-player CDNs reject whole-file requests (HTTP 567).
     // Use the same bounded byte-range transport for video and audio.
