@@ -1,0 +1,31 @@
+name: Mac Bilibili check
+on:
+  workflow_dispatch:
+  push:
+    branches: [bili-mac]
+permissions:
+  contents: read
+jobs:
+  download:
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            cpu: arm64
+          - runner: macos-15-intel
+            cpu: x86_64
+    name: Bilibili · ${{ matrix.cpu }}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check public video in native WebKit
+        env:
+          BDOWNLOAD_BILI_LIVE: ${{ secrets.BDOWNLOAD_BILI_CHECK_171 }}
+        run: |
+          test "$(uname -m)" = "${{ matrix.cpu }}"
+          sw_vers
+          swift mac-tests/PageStatus.swift
