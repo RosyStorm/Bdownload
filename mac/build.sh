@@ -88,5 +88,6 @@ if "Bdownload macOS UI OK" not in result.stdout:
     sys.exit("Application closed before GUI checks completed")
 PY
 dotnet run --project mac-tests/MacChecks.csproj -c Release -- "$installed/Contents/Helpers"
+dotnet run --project installer/update-checks/UpdateChecks.csproj -c Release -- "$work/$image" "$version"
 mv "$work/$image" "$out/$image"
 shasum -a 256 "$out/$image"

@@ -43,6 +43,7 @@ internal static class Program
                 var root = Path.GetFullPath(".check");
                 Directory.CreateDirectory(root);
                 LinkChecks.Run();
+                await UpdateChecks.RunAsync();
                 await EngineChecks.RunAsync(tools, root, args.Contains("--online"));
                 await DanmakuChecks.RunAsync(root);
                 await MediaChecks.RunAsync(tools, root, args.Contains("--online"));

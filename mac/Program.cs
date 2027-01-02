@@ -34,6 +34,8 @@ internal sealed class App : Application
             if (check) config = Directory.CreateTempSubdirectory("Bdownload smoke ").FullName;
             var window = new MainWindow(Path.Combine(config, "settings.json"), tools);
             desktop.MainWindow = window;
+            if (!check)
+                window.Opened += (_, _) => window.StartUpdates();
             if (check)
                 window.Opened += (_, _) => Dispatcher.UIThread.Post(() =>
                 {

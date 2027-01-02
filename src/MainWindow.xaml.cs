@@ -19,10 +19,15 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _cancellation;
     private bool _busy, _exiting;
     private string _folder;
+    private UpdateService? _updates;
+    private bool _normalClose;
 
     public MainWindow() : this(
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Bdownload", "settings.json"),
-        Path.Combine(AppContext.BaseDirectory, "tools")) { }
+        Path.Combine(AppContext.BaseDirectory, "tools"))
+    {
+        Loaded += (_, _) => StartUpdates();
+    }
 
     internal MainWindow(string settings, string tools)
     {
@@ -40,6 +45,95 @@ public partial class MainWindow : Window
         Queue.ItemsSource = Items;
         RefreshQueue();
         Loaded += (_, _) => Links.Focus();
+    }
+
+    private void StartUpdates()
+    {
+        if (_updates != null) return;
+        try
+        {
+            _updates = new UpdateService(_settings);
+            _updates.Changed += RefreshUpdates;
+            RefreshUpdates();
+            _ = CheckForUpdates(false);
+        }
+        catch (Exception)
+        {
+            UpdateStatus.Text = "暂时无法检查更新，请从 GitHub 下载新版。";
+        }
+    }
+
+    private void RefreshUpdates()
+    {
+        if (_updates is not { } service) return;
+        UpdateLabel.Text = service.Ready ? "待安装" : "更新";
+        AutoUpdate.IsChecked = service.Enabled;
+        AutoUpdate.Content = service.CanInstall ? "自动更新" : "自动检查更新";
+        UpdateHint.Text = service.CanInstall
+            ? "从 GitHub 下载并校验新版，正常退出时安装。\n更新不会中断下载或导出。"
+            : "便携版只检查新版本，请从 GitHub 下载并完整解压。安装版支持退出时自动安装。";
+        CheckUpdate.IsEnabled = !service.Checking && !service.Ready;
+        CheckUpdate.Content = service.Ready ? "已就绪" : service.Checking ? "检查中…" : "检查更新";
+        UpdateStatus.Text = service.Status;
+    }
+
+    private void ShowUpdates(object sender, RoutedEventArgs e)
+    {
+        AppVersion.Text = $"Bdownload  ·  当前版本 v{UpdateService.CurrentVersion}";
+        if (_updates == null)
+        {
+            AutoUpdate.IsEnabled = CheckUpdate.IsEnabled = false;
+            UpdateStatus.Text = "自动更新不可用，请从 GitHub 下载新版。";
+        }
+        UpdatePanel.Visibility = Visibility.Visible;
+        CloseUpdates.Focus();
+    }
+
+    private void HideUpdates(object sender, RoutedEventArgs e)
+    {
+        UpdatePanel.Visibility = Visibility.Collapsed;
+        UpdateButton.Focus();
+    }
+
+    private async void ToggleUpdates(object sender, RoutedEventArgs e)
+    {
+        if (_updates == null) return;
+        try { _updates.Enabled = AutoUpdate.IsChecked == true; }
+        catch (Exception)
+        {
+            RefreshUpdates();
+            UpdateStatus.Text = "无法保存自动更新设置，请检查本机设置目录的写入权限。";
+            return;
+        }
+        RefreshUpdates();
+        if (_updates.Enabled && !_updates.Ready) await CheckForUpdates(true);
+    }
+
+    private async void ManualUpdate(object sender, RoutedEventArgs e) => await CheckForUpdates(true);
+
+    private async Task CheckForUpdates(bool manual)
+    {
+        if (_updates == null || _updates.Checking) return;
+        try { await _updates.CheckAsync(manual); }
+        catch (Exception) { UpdateStatus.Text = "检查更新失败，请稍后重试或从 GitHub 下载。"; }
+    }
+
+    private void OpenReleases(object sender, RoutedEventArgs e)
+    {
+        const string url = "https://github.com/RosyStorm/Bdownload/releases/latest";
+        try { using var browser = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (Exception) { UpdateStatus.Text = $"请在浏览器打开 {url}"; }
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        if (_updates != null)
+        {
+            _updates.Changed -= RefreshUpdates;
+            if (_normalClose && !_busy && Application.Current is App { SessionEndingRequested: false })
+                _updates.OnExit();
+        }
+        base.OnClosed(e);
     }
 
     private void Save()
@@ -139,6 +233,11 @@ public partial class MainWindow : Window
 
     private void WindowKeyDown(object sender, KeyEventArgs e)
     {
+        if (UpdatePanel.IsVisible)
+        {
+            if (e.Key == Key.Escape) { e.Handled = true; HideUpdates(this, e); }
+            return;
+        }
         if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control)
         {
             e.Handled = true;
@@ -365,6 +464,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosing(CancelEventArgs e)
     {
+        if (OwnedWindows.OfType<WatermarkWindow>().Any()) { e.Cancel = true; return; }
         if (_busy)
         {
             e.Cancel = true;
@@ -379,5 +479,6 @@ public partial class MainWindow : Window
         }
         Save();
         base.OnClosing(e);
+        _normalClose = !e.Cancel;
     }
 }

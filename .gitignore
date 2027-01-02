@@ -6,6 +6,8 @@
 *.user
 *.zip
 *.dmg
+/Bdownload-update.json
+*.dpapi
 *.app/
 .DS_Store
 /mac/out/

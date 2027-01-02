@@ -23,6 +23,7 @@ try
 {
     var root = work.FullName;
     LinkChecks.Run();
+    await UpdateChecks.RunAsync();
     CheckHistory(root);
     await EngineChecks.RunAsync(tools, root, online: false);
     await DanmakuChecks.RunAsync(root);

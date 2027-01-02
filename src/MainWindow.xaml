@@ -20,6 +20,11 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <Grid Margin="0,0,0,20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
             <StackPanel Orientation="Horizontal">
                 <Border Width="40" Height="40" CornerRadius="11">
                     <Border.Background>
@@ -33,21 +38,29 @@
                 </Border>
                 <TextBlock Text="Bdownload" FontFamily="Segoe UI" FontWeight="Bold" FontSize="25" VerticalAlignment="Center" Margin="12,-2,0,0"/>
                 <Rectangle Width="1" Height="17" Fill="#CED8E6" Margin="16,2,16,0"/>
-                <TextBlock Text="哔哩哔哩  /  抖音  /  小红书  /  微信视频号" VerticalAlignment="Center" Foreground="#596C86" Margin="0,3,0,0"/>
             </StackPanel>
-            <Button Click="EditLocal" HorizontalAlignment="Right" Margin="0,0,105,0" Foreground="{StaticResource Blue}"
-                    ToolTip="打开本机 MP4，框选固定水印并另存副本">
-                <StackPanel Orientation="Horizontal">
-                    <Path Style="{StaticResource Icon}" Data="M6,2 H3 Q2,2 2,3 V6 M12,2 H15 Q16,2 16,3 V6 M16,12 V15 Q16,16 15,16 H12 M2,12 V15 Q2,16 3,16 H6 M5.5,9 H12.5"/>
-                    <TextBlock Margin="7,0,0,0" Text="本地去水印" VerticalAlignment="Center"/>
-                </StackPanel>
-            </Button>
-            <Button Click="Help" HorizontalAlignment="Right">
-                <StackPanel Orientation="Horizontal">
-                    <Path Style="{StaticResource Icon}" Data="M9,1.5 A7.5,7.5 0 1 1 8.99,1.5 M6.8,6.9 C6.8,4 11.3,4 11.3,6.9 C11.3,8.9 9,8.4 9,10.3 M9,13 V13.1"/>
-                    <TextBlock Margin="7,0,0,0" Text="使用说明" VerticalAlignment="Center"/>
-                </StackPanel>
-            </Button>
+            <TextBlock Grid.Column="1" FontSize="13" Text="B站 · 抖音 · 小红书 · 视频号" VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" Foreground="#596C86" Margin="0,3,10,0"/>
+            <StackPanel Grid.Column="2" Orientation="Horizontal">
+                <Button Click="EditLocal" Foreground="{StaticResource Blue}" ToolTip="打开本机 MP4，框选固定水印并另存副本">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource Icon}" Data="M6,2 H3 Q2,2 2,3 V6 M12,2 H15 Q16,2 16,3 V6 M16,12 V15 Q16,16 15,16 H12 M2,12 V15 Q2,16 3,16 H6 M5.5,9 H12.5"/>
+                        <TextBlock Margin="7,0,0,0" Text="本地去水印" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Click="Help">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource Icon}" Data="M9,1.5 A7.5,7.5 0 1 1 8.99,1.5 M6.8,6.9 C6.8,4 11.3,4 11.3,6.9 C11.3,8.9 9,8.4 9,10.3 M9,13 V13.1"/>
+                        <TextBlock Margin="7,0,0,0" Text="使用说明" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button x:Name="UpdateButton" Click="ShowUpdates" ToolTip="版本与自动更新">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource Icon}" Data="M15.5,7 A6.8,6.8 0 0 0 3.2,5.4 L2,7 M2,2.7 V7 H6.3 M2.5,11 A6.8,6.8 0 0 0 14.8,12.6 L16,11 M16,15.3 V11 H11.7"/>
+                        <TextBlock x:Name="UpdateLabel" Margin="7,0,0,0" Text="更新" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
         </Grid>
         <Border Grid.Row="1" Style="{StaticResource Card}" Padding="22,15,22,0">
             <StackPanel>
@@ -302,5 +315,33 @@
                 </ListBox>
             </Grid>
         </Border>
+        <Grid x:Name="UpdatePanel" Grid.RowSpan="4" Margin="-30,-21,-30,-26"
+              Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
+            <Border Background="#6214233C" MouseLeftButtonDown="HideUpdates"/>
+            <Border Style="{StaticResource Card}" Width="420" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="24,20">
+                <StackPanel>
+                    <Grid>
+                        <TextBlock Text="版本与更新" FontWeight="SemiBold" FontSize="19" VerticalAlignment="Center"/>
+                        <Button x:Name="CloseUpdates" Click="HideUpdates" HorizontalAlignment="Right" AutomationProperties.Name="关闭更新面板">
+                            <Path Style="{StaticResource Icon}" Data="M4,4 L14,14 M4,14 L14,4"/>
+                        </Button>
+                    </Grid>
+                    <TextBlock x:Name="AppVersion" Margin="0,6,0,16" Foreground="{StaticResource Muted}" FontSize="13"/>
+                    <Border Background="#EDF5FF" CornerRadius="10" Padding="14,12">
+                        <TextBlock x:Name="UpdateStatus" Foreground="#1556BC" TextWrapping="Wrap" LineHeight="21"/>
+                    </Border>
+                    <CheckBox x:Name="AutoUpdate" Click="ToggleUpdates" Content="自动更新" Margin="0,16,0,0" Cursor="Hand"
+                              FontSize="14" FontWeight="SemiBold" VerticalContentAlignment="Center" Padding="6,0,0,0"/>
+                    <TextBlock x:Name="UpdateHint" Foreground="{StaticResource Muted}" FontSize="13" LineHeight="21"
+                               Margin="0,6,0,20" TextWrapping="Wrap"/>
+                    <Grid>
+                        <Button Click="OpenReleases" HorizontalAlignment="Left" Padding="0,7" Foreground="{StaticResource Blue}"
+                                Content="GitHub 下载页 ↗"/>
+                        <Button x:Name="CheckUpdate" Click="ManualUpdate" HorizontalAlignment="Right"
+                                Style="{StaticResource Primary}" Width="112" Height="38" Content="检查更新"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Grid>
     </Grid>
 </Window>

@@ -6,6 +6,14 @@ namespace Bdownload;
 public partial class App : Application
 {
     private Mutex? _instance;
+    internal bool SessionEndingRequested { get; private set; }
+
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        base.OnSessionEnding(e);
+        SessionEndingRequested = !e.Cancel;
+    }
+
     protected override void OnStartup(StartupEventArgs e)
     {
         _instance = new Mutex(true, @"Local\Bdownload-BDC62E70-9330-43DE-B557-46EA97F5B806", out var first);

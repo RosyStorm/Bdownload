@@ -22,6 +22,8 @@ internal sealed partial class MainWindow : Window
     private CancellationTokenSource? _cancellation;
     private bool _busy, _confirming, _exiting;
     private string _folder;
+    private UpdateService? _updates;
+    private bool _normalClose;
 
     public MainWindow() : this(
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "Bdownload", "settings.json"),
@@ -53,6 +55,95 @@ internal sealed partial class MainWindow : Window
         RefreshOutput();
         RefreshPlatforms();
         Opened += (_, _) => Links.Focus();
+    }
+
+    internal void StartUpdates()
+    {
+        if (_updates != null) return;
+        try
+        {
+            _updates = new UpdateService(_settings);
+            _updates.Changed += RefreshUpdates;
+            RefreshUpdates();
+            _ = CheckForUpdates(false);
+        }
+        catch (Exception)
+        {
+            UpdateStatus.Text = "暂时无法检查更新，请从 GitHub 下载新版。";
+        }
+    }
+
+    private void RefreshUpdates()
+    {
+        if (_updates is not { } service) return;
+        UpdateLabel.Text = service.Ready ? "待安装" : "更新";
+        AutoUpdate.IsChecked = service.Enabled;
+        AutoUpdate.Content = service.CanInstall ? "自动更新" : "自动检查更新";
+        UpdateHint.Text = service.CanInstall
+            ? "从 GitHub 下载并校验新版，正常退出时安装。\n更新不会中断下载或导出。"
+            : "请将应用完整复制到可写的「应用程序」目录。也可以从 GitHub 下载对应芯片的新版手动替换。";
+        CheckUpdate.IsEnabled = !service.Checking && !service.Ready;
+        CheckUpdate.Content = service.Ready ? "已就绪" : service.Checking ? "检查中…" : "检查更新";
+        UpdateStatus.Text = service.Status;
+    }
+
+    private void ShowUpdates(object? sender, RoutedEventArgs e)
+    {
+        AppVersion.Text = $"Bdownload  ·  当前版本 v{UpdateService.CurrentVersion}";
+        if (_updates == null)
+        {
+            AutoUpdate.IsEnabled = CheckUpdate.IsEnabled = false;
+            UpdateStatus.Text = "自动更新不可用，请从 GitHub 下载新版。";
+        }
+        UpdatePanel.IsVisible = true;
+        CloseUpdates.Focus();
+    }
+
+    private void HideUpdates(object? sender, RoutedEventArgs e)
+    {
+        UpdatePanel.IsVisible = false;
+        UpdateButton.Focus();
+    }
+
+    private async void ToggleUpdates(object? sender, RoutedEventArgs e)
+    {
+        if (_updates == null) return;
+        try { _updates.Enabled = AutoUpdate.IsChecked == true; }
+        catch (Exception)
+        {
+            RefreshUpdates();
+            UpdateStatus.Text = "无法保存自动更新设置，请检查本机设置目录的写入权限。";
+            return;
+        }
+        RefreshUpdates();
+        if (_updates.Enabled && !_updates.Ready) await CheckForUpdates(true);
+    }
+
+    private async void ManualUpdate(object? sender, RoutedEventArgs e) => await CheckForUpdates(true);
+
+    private async Task CheckForUpdates(bool manual)
+    {
+        if (_updates == null || _updates.Checking) return;
+        try { await _updates.CheckAsync(manual); }
+        catch (Exception) { UpdateStatus.Text = "检查更新失败，请稍后重试或从 GitHub 下载。"; }
+    }
+
+    private void OpenReleases(object? sender, RoutedEventArgs e)
+    {
+        const string url = "https://github.com/RosyStorm/Bdownload/releases/latest";
+        try { using var browser = Process.Start(new ProcessStartInfo("/usr/bin/open") { ArgumentList = { url } }); }
+        catch (Exception) { UpdateStatus.Text = $"请在浏览器打开 {url}"; }
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        if (_updates != null)
+        {
+            _updates.Changed -= RefreshUpdates;
+            if (_normalClose && !_busy)
+                _updates.OnExit();
+        }
+        base.OnClosed(e);
     }
 
     private void Save()
@@ -150,6 +241,11 @@ internal sealed partial class MainWindow : Window
 
     private void WindowKeyDown(object? sender, KeyEventArgs e)
     {
+        if (UpdatePanel.IsVisible)
+        {
+            if (e.Key == Key.Escape) { e.Handled = true; HideUpdates(this, e); }
+            return;
+        }
         if (e.Key == Key.Enter && e.KeyModifiers is KeyModifiers.Meta or KeyModifiers.Control)
         {
             e.Handled = true;
@@ -448,7 +544,13 @@ internal sealed partial class MainWindow : Window
     {
         base.OnClosing(e);
         if (e.Cancel) return;
-        if (!_busy) { Save(); return; }
+        if (OwnedWindows.OfType<WatermarkWindow>().Any()) { e.Cancel = true; return; }
+        if (!_busy)
+        {
+            Save();
+            _normalClose = e.CloseReason != WindowCloseReason.OSShutdown;
+            return;
+        }
         e.Cancel = true;
         if (_exiting || _confirming) return;
         _confirming = true;
