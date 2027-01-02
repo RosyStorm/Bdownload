@@ -47,5 +47,11 @@ jobs:
         env:
           BDOWNLOAD_BILI_LIVE: ${{ secrets.BDOWNLOAD_BILI_CHECK_171 }}
         run: |
-          "$RUNNER_TEMP/tools/bili-page" "$BDOWNLOAD_BILI_LIVE" 1 >/dev/null || true
+          mv "$RUNNER_TEMP/tools/bili-page" "$RUNNER_TEMP/tools/bili-page-native"
+          cat > "$RUNNER_TEMP/tools/bili-page" <<'SH'
+          #!/bin/bash
+          exec "$RUNNER_TEMP/tools/bili-page-native" "$@" 2> >(tee "$RUNNER_TEMP/page-status" >&2)
+          SH
+          chmod +x "$RUNNER_TEMP/tools/bili-page"
+          trap 'grep -E "^BiliPage unavailable" "$RUNNER_TEMP/page-status" || true' EXIT
           dotnet mac-tests/bin/Release/net8.0/MacChecks.dll "$RUNNER_TEMP/tools" --bili-live

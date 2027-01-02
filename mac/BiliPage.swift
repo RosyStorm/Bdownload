@@ -178,7 +178,7 @@ final class PublicPage: NSObject, WKNavigationDelegate {
             if (root.seasonId || root.episodeId) return "restricted";
             const {view, play} = window.__bdPublicData || {};
             if (!view || !play) return !view ? "waiting view" : "waiting play";
-            if (view.code !== 0 || play.code !== 0 || !play.data) return "denied";
+            if (view.code !== 0 || play.code !== 0 || !play.data) return "waiting status " + Math.abs(Number(view.code)) + " " + Math.abs(Number(play.code));
             const video = view.video, data = play.data;
             if ((play.bvid !== root.bvid && play.aid !== String(root.aid)) || play.cid !== String(root.cid)) return "identity";
             const deny = value => ![undefined, null, false, "false", 0, "0", ""].includes(value);
