@@ -69,6 +69,8 @@ final class Inspector: NSObject, WKNavigationDelegate {
                  decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
         if response.isForMainFrame, let http = response.response as? HTTPURLResponse {
             status = http.statusCode
+            let site = http.url?.host == "www.bilibili.com" ? "www" : http.url?.host == "m.bilibili.com" ? "m" : "other"
+            print("Page \(name) \(site) \(status) slash=\(http.url?.absoluteString.hasSuffix("/") == true)")
         }
         decisionHandler(.allow)
     }

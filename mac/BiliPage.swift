@@ -33,7 +33,7 @@ final class PublicPage: NSObject, WKNavigationDelegate {
         view.navigationDelegate = self
         let query = page == 1 ? "" : "?p=\(page)"
         let url = URL(string: "https://m.bilibili.com/video/\(videoID)\(query)")!
-        view.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 23))
+        view.load(URLRequest(url: url))
         DispatchQueue.main.asyncAfter(deadline: .now() + 25) { self.finish(5) }
     }
 
