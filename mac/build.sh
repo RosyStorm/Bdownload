@@ -46,6 +46,7 @@ dotnet publish mac/Bdownload.Mac.csproj -c Release -r "$rid" --self-contained tr
 mv "$work/native" "$bin"
 sed "s/@VERSION@/$version/g" mac/Info.plist > "$app/Info.plist"
 plutil -lint "$app/Info.plist"
+swiftc -O mac/BiliPage.swift -o "$tools/bili-page"
 swift mac/icon.swift "$work/Bdownload.iconset"
 iconutil -c icns "$work/Bdownload.iconset" -o "$app/Resources/Bdownload.icns"
 cp mac/{NOTICE,Avalonia-LICENSE}.txt tools/licenses/{GPL-3.0,NET-LICENSE,NET-THIRD-PARTY-NOTICES,yt-dlp-LICENSE,yt-dlp-THIRD_PARTY_LICENSES}.txt "$licenses/"
@@ -89,5 +90,8 @@ if "Bdownload macOS UI OK" not in result.stdout:
 PY
 dotnet run --project mac-tests/MacChecks.csproj -c Release -- "$installed/Contents/Helpers"
 dotnet run --project installer/update-checks/UpdateChecks.csproj -c Release -- "$work/$image" "$version"
+if [[ -n "${BDOWNLOAD_BILI_LIVE:-}" ]]; then
+    dotnet mac-tests/bin/Release/net8.0/MacChecks.dll "$installed/Contents/Helpers" --bili-live
+fi
 mv "$work/$image" "$out/$image"
 shasum -a 256 "$out/$image"

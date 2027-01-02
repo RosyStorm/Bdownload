@@ -64,7 +64,7 @@ internal sealed class App : Application
     private static void CheckWindow(MainWindow window, string tools)
     {
         if (!window.IsVisible || window.Bounds.Width < 1) throw new InvalidOperationException("No app window");
-        foreach (var name in new[] { "yt-dlp", "ffmpeg", "ffprobe" })
+        foreach (var name in new[] { "yt-dlp", "ffmpeg", "ffprobe", "bili-page" })
             if (!File.Exists(DownloadEngine.ToolPath(tools, name))) throw new FileNotFoundException(name);
 
         T Control<T>(string name) where T : Control =>

@@ -4,8 +4,14 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- This harness represents the first shipped auto-updating client. -->
+    <Version>1.7.0</Version>
+    <DefineConstants>$(DefineConstants);BDOWNLOAD_UPDATE_TESTS</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/UpdateInstaller.cs" Link="UpdateInstaller.cs" />
+    <Compile Include="../../src/UpdateFeed.cs" Link="UpdateFeed.cs" />
+    <Compile Include="../../src/UpdateService.cs" Link="UpdateService.cs" />
+    <Compile Include="../../src/UpdateKey.cs" Link="UpdateKey.cs" />
   </ItemGroup>
 </Project>

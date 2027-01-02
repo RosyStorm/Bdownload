@@ -4,7 +4,7 @@
     <TargetFramework>net8.0</TargetFramework>
     <AssemblyName>Bdownload</AssemblyName>
     <RootNamespace>Bdownload</RootNamespace>
-    <Version>1.7.0</Version>
+    <Version>1.7.1</Version>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>

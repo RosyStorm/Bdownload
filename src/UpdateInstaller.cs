@@ -21,6 +21,13 @@ internal static class UpdateInstaller
 
     internal static bool CanInstall => InstalledLocation() != null;
 
+#if BDOWNLOAD_UPDATE_TESTS
+    // Only the standalone upgrade harness defines this symbol. Never target a real
+    // installation from the harness, even when exercising the public release feed.
+    internal static Action<string, string, Version>? TestDispatch;
+    internal static Action<ProcessStartInfo>? TestWorker;
+#endif
+
     private static string? InstalledLocation()
     {
         try
@@ -58,10 +65,15 @@ internal static class UpdateInstaller
 
     internal static void ApplyOnExit(string packagePath, string sha256, Version version)
     {
+#if BDOWNLOAD_UPDATE_TESTS
+        if (TestDispatch == null) throw new Exception("Missing isolated update dispatch");
+        TestDispatch(packagePath, sha256, version);
+#else
         var target = InstalledLocation() ?? throw new InvalidOperationException("请从安装目录打开 Bdownload。");
         if (version <= Current) throw new InvalidOperationException("更新版本必须高于当前版本。");
         Directory.CreateDirectory(Settings);
         using var worker = StartWorker(packagePath, sha256, version, target, Pending, Environment.ProcessId, Current);
+#endif
     }
 
     // This marker also covers an interrupted shutdown or an OS that blocks the worker.
@@ -129,6 +141,9 @@ internal static class UpdateInstaller
         // CreateNew avoids following a symlink and prevents competing installers.
         using (var file = new FileStream(pending, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             file.Write(Encoding.ASCII.GetBytes(number));
+#if BDOWNLOAD_UPDATE_TESTS
+        TestWorker?.Invoke(start);
+#endif
         return Process.Start(start) ?? throw new IOException("系统无法启动安装程序。");
     }
 

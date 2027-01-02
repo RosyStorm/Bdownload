@@ -19,10 +19,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/RosyStorm/Bdownload/releases/download/v1.7.0/Bdownload-Setup-1.7.0-x64.exe"><img src="./docs/assets/setup.svg" width="160" alt="下载 Windows x64 安装版 EXE"></a>&nbsp;
+  <a href="https://github.com/RosyStorm/Bdownload/releases/download/v1.7.1/Bdownload-Setup-1.7.1-x64.exe"><img src="./docs/assets/setup.svg" width="160" alt="下载 Windows x64 安装版 EXE"></a>&nbsp;
   <a href="https://github.com/RosyStorm/Bdownload/releases/latest/download/Bdownload-win-x64.zip"><img src="./docs/assets/portable.svg" width="160" alt="下载 Windows 免安装便携版 ZIP"></a><br>
-  <a href="https://github.com/RosyStorm/Bdownload/releases/download/v1.7.0/Bdownload-1.7.0-osx-arm64.dmg"><img src="./docs/assets/mac-arm64.svg" width="160" alt="下载 Mac M 系列 DMG"></a>&nbsp;
-  <a href="https://github.com/RosyStorm/Bdownload/releases/download/v1.7.0/Bdownload-1.7.0-osx-x64.dmg"><img src="./docs/assets/mac-x64.svg" width="160" alt="下载 Mac Intel DMG"></a>
+  <a href="https://github.com/RosyStorm/Bdownload/releases/download/v1.7.1/Bdownload-1.7.1-osx-arm64.dmg"><img src="./docs/assets/mac-arm64.svg" width="160" alt="下载 Mac M 系列 DMG"></a>&nbsp;
+  <a href="https://github.com/RosyStorm/Bdownload/releases/download/v1.7.1/Bdownload-1.7.1-osx-x64.dmg"><img src="./docs/assets/mac-x64.svg" width="160" alt="下载 Mac Intel DMG"></a>
 </p>
 
 <p align="center">
@@ -50,8 +50,8 @@
 
 | 关于本机显示 | 安装包 |
 | --- | --- |
-| Apple M 系列芯片 | **[Mac · Apple 芯片（arm64）](https://github.com/RosyStorm/Bdownload/releases/download/v1.7.0/Bdownload-1.7.0-osx-arm64.dmg)** |
-| Intel 处理器 | **[Mac · Intel（x64）](https://github.com/RosyStorm/Bdownload/releases/download/v1.7.0/Bdownload-1.7.0-osx-x64.dmg)** |
+| Apple M 系列芯片 | **[Mac · Apple 芯片（arm64）](https://github.com/RosyStorm/Bdownload/releases/download/v1.7.1/Bdownload-1.7.1-osx-arm64.dmg)** |
+| Intel 处理器 | **[Mac · Intel（x64）](https://github.com/RosyStorm/Bdownload/releases/download/v1.7.1/Bdownload-1.7.1-osx-x64.dmg)** |
 
 双击 DMG，把 **Bdownload** 拖到 **Applications（应用程序）**，推出磁盘映像后从「应用程序」启动。建议使用 macOS 15 或更新版本。
 
@@ -60,7 +60,7 @@
 
 ### Windows 10 / 11 x64
 
-- **[安装版 EXE](https://github.com/RosyStorm/Bdownload/releases/download/v1.7.0/Bdownload-Setup-1.7.0-x64.exe)**　推荐日常使用。按向导安装，从开始菜单或桌面快捷方式打开。
+- **[安装版 EXE](https://github.com/RosyStorm/Bdownload/releases/download/v1.7.1/Bdownload-Setup-1.7.1-x64.exe)**　推荐日常使用。按向导安装，从开始菜单或桌面快捷方式打开。
 - **[便携版 ZIP](https://github.com/RosyStorm/Bdownload/releases/latest/download/Bdownload-win-x64.zip)**　解压整个压缩包，双击 `Bdownload.exe`，保留旁边的 `tools` 文件夹。
 
 ### 自动更新
@@ -91,7 +91,7 @@ Windows 安装版默认装在 `%LOCALAPPDATA%\Programs\Bdownload`，可从 Windo
 Windows 程序和安装包没有 Authenticode 签名。应用内的自动更新会另外验证发布者签名的更新清单。在下载目录打开 PowerShell，运行下方命令，将输出值与[发行页的 SHA-256](https://github.com/RosyStorm/Bdownload/releases/latest) 核对。
 
 ```powershell
-Get-FileHash .\Bdownload-Setup-1.7.0-x64.exe -Algorithm SHA256
+Get-FileHash .\Bdownload-Setup-1.7.1-x64.exe -Algorithm SHA256
 # 如果下载的是便携版，请改用下面这条命令
 Get-FileHash .\Bdownload-win-x64.zip -Algorithm SHA256
 ```
@@ -196,7 +196,7 @@ Get-FileHash .\Bdownload-win-x64.zip -Algorithm SHA256
 
 请复制具体视频的播放页或分享链接。首页、个人主页和专栏网址无法定位单条视频。先确认浏览器能直接播放，再复制新链接重试。站点限流或网络超时时可稍后重试。
 
-如果显示 HTTP 412，说明 B 站拒绝了当前网络发出的请求。请先用同一网络打开原网页确认播放情况，稍后再试。
+从 v1.7.1 起，Mac 版在读取普通 BV 或 av 视频信息时遇到 HTTP 412，会自动用系统 WebKit 打开一次 B 站公开播放页。无需设置，也不会读取 Safari 的登录信息。若仍提示 412，请用同一网络打开原网页确认能否播放，稍后再试。登录、付费和地区限制仍然适用。
 
 如果多个公开 B 站视频持续解析失败，请先检查是否有新版。Mac 请完整更新应用。Windows 还可退出程序，从 [yt-dlp 官方发行页](https://github.com/yt-dlp/yt-dlp/releases) 获取适用于 Windows x64 的版本并替换 `tools\yt-dlp.exe`。
 
