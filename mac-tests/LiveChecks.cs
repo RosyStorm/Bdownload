@@ -24,7 +24,8 @@ internal sealed class LiveChecks : IProgress<Transfer>
         if (json is null || JsonSerializer.Deserialize<string[]>(json) is not { Length: 5 } input)
             throw new ArgumentException("Missing live test inputs");
         bool allowResolver = Environment.GetEnvironmentVariable("BDOWNLOAD_TEST_WECHAT_RESOLVER") == "1";
-        var engine = new DownloadEngine(tools);
+        using var route = new ReportHttp();
+        var engine = new DownloadEngine(tools, route);
         var failed = 0;
         for (int i = 0; i < labels.Length; ++i)
         {
@@ -73,8 +74,10 @@ internal sealed class LiveChecks : IProgress<Transfer>
             {
                 failed++;
                 // Prevent dynamic media URLs, user IDs, titles and filesystem paths entering Actions logs.
-                var error = e is InvalidDataException
+                var error = e is InvalidDataException && !e.Message.Contains('·')
                     ? Regex.Replace(e.Message, @"[^\u4e00-\u9fff0-9。，、 ]", "").Trim() : "";
+                if (e.Message.StartsWith("暂不支持此抖音视频服务器", StringComparison.Ordinal))
+                    error = Regex.Match(e.Message, @"（([A-Za-z0-9.-]+)）").Groups[1].Value;
                 if (e is HttpRequestException http) error = http.StatusCode?.ToString() ?? http.HttpRequestError.ToString();
                 Console.WriteLine($"FAIL {labels[i]} at {stage} ({e.GetType().Name}) {error[..Math.Min(90, error.Length)]}");
             }
@@ -82,5 +85,30 @@ internal sealed class LiveChecks : IProgress<Transfer>
         }
         Console.WriteLine($"{labels.Length - failed}/{labels.Length} online checks passed");
         return failed == 0 ? 0 : 1;
+    }
+
+    private sealed class ReportHttp : DelegatingHandler
+    {
+        public ReportHttp() : base(new SocketsHttpHandler
+        {
+            UseCookies = false, AllowAutoRedirect = false, AutomaticDecompression = System.Net.DecompressionMethods.All,
+            ConnectTimeout = TimeSpan.FromSeconds(15)
+        }) { }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            var response = await base.SendAsync(request, token);
+            var host = request.RequestUri!.Host;
+            if (host is "xhslink.com" or "www.xiaohongshu.com" or "xiaohongshu.com")
+            {
+                var next = response.Headers.Location;
+                var path = next?.AbsolutePath ?? "";
+                string page = path.Contains("login") ? "login" : path.Contains("404") ? "not found" :
+                    path.Contains("explore") ? "explore" : path.Contains("discovery") ? "discovery" :
+                    path.Contains("captcha") ? "captcha" : path.Contains("error") ? "error" : "other";
+                Console.WriteLine($"Note page HTTP {(int)response.StatusCode}, redirect {page}, length {response.Content.Headers.ContentLength}");
+            }
+            return response;
+        }
     }
 }
