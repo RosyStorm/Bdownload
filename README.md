@@ -19,10 +19,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/RosyStorm/Bdownload/releases/download/v1.6.0/Bdownload-Setup-1.6.0-x64.exe"><img src="./docs/assets/setup.svg" width="160" alt="下载 Windows x64 安装版 EXE"></a>&nbsp;
+  <a href="https://github.com/RosyStorm/Bdownload/releases/download/v1.7.0/Bdownload-Setup-1.7.0-x64.exe"><img src="./docs/assets/setup.svg" width="160" alt="下载 Windows x64 安装版 EXE"></a>&nbsp;
   <a href="https://github.com/RosyStorm/Bdownload/releases/latest/download/Bdownload-win-x64.zip"><img src="./docs/assets/portable.svg" width="160" alt="下载 Windows 免安装便携版 ZIP"></a><br>
-  <a href="https://github.com/RosyStorm/Bdownload/releases/download/v1.6.0/Bdownload-1.6.0-osx-arm64.dmg"><img src="./docs/assets/mac-arm64.svg" width="160" alt="下载 Mac M 系列 DMG"></a>&nbsp;
-  <a href="https://github.com/RosyStorm/Bdownload/releases/download/v1.6.0/Bdownload-1.6.0-osx-x64.dmg"><img src="./docs/assets/mac-x64.svg" width="160" alt="下载 Mac Intel DMG"></a>
+  <a href="https://github.com/RosyStorm/Bdownload/releases/download/v1.7.0/Bdownload-1.7.0-osx-arm64.dmg"><img src="./docs/assets/mac-arm64.svg" width="160" alt="下载 Mac M 系列 DMG"></a>&nbsp;
+  <a href="https://github.com/RosyStorm/Bdownload/releases/download/v1.7.0/Bdownload-1.7.0-osx-x64.dmg"><img src="./docs/assets/mac-x64.svg" width="160" alt="下载 Mac Intel DMG"></a>
 </p>
 
 <p align="center">
@@ -50,8 +50,8 @@
 
 | 关于本机显示 | 安装包 |
 | --- | --- |
-| Apple M 系列芯片 | **[Mac · Apple 芯片（arm64）](https://github.com/RosyStorm/Bdownload/releases/download/v1.6.0/Bdownload-1.6.0-osx-arm64.dmg)** |
-| Intel 处理器 | **[Mac · Intel（x64）](https://github.com/RosyStorm/Bdownload/releases/download/v1.6.0/Bdownload-1.6.0-osx-x64.dmg)** |
+| Apple M 系列芯片 | **[Mac · Apple 芯片（arm64）](https://github.com/RosyStorm/Bdownload/releases/download/v1.7.0/Bdownload-1.7.0-osx-arm64.dmg)** |
+| Intel 处理器 | **[Mac · Intel（x64）](https://github.com/RosyStorm/Bdownload/releases/download/v1.7.0/Bdownload-1.7.0-osx-x64.dmg)** |
 
 双击 DMG，把 **Bdownload** 拖到 **Applications（应用程序）**，推出磁盘映像后从「应用程序」启动。建议使用 macOS 15 或更新版本。
 
@@ -60,8 +60,16 @@
 
 ### Windows 10 / 11 x64
 
-- **[安装版 EXE](https://github.com/RosyStorm/Bdownload/releases/download/v1.6.0/Bdownload-Setup-1.6.0-x64.exe)**　推荐日常使用。按向导安装，从开始菜单或桌面快捷方式打开。
+- **[安装版 EXE](https://github.com/RosyStorm/Bdownload/releases/download/v1.7.0/Bdownload-Setup-1.7.0-x64.exe)**　推荐日常使用。按向导安装，从开始菜单或桌面快捷方式打开。
 - **[便携版 ZIP](https://github.com/RosyStorm/Bdownload/releases/latest/download/Bdownload-win-x64.zip)**　解压整个压缩包，双击 `Bdownload.exe`，保留旁边的 `tools` 文件夹。
+
+### 自动更新
+
+**v1.6.0 和更早的用户请先手动安装一次 v1.7.0 或更高版本。** 此后 Windows 安装版和位于「应用程序」的 Mac 版默认自动更新。Windows 便携版、从 DMG 直接运行的 Mac 版只检查版本。
+
+- 启动时检查 GitHub 正式版，正常检查间隔为 12 小时。点击右上角「更新」可立即检查或关闭自动更新。
+- 应用在后台下载当前系统和芯片对应的安装包，核对发布者的数字签名以及文件的 SHA-256。看到「待安装」后正常退出即可安装，下次启动时在「更新」里确认版本。
+- 不会强制退出，也不会上传任务、设置或视频链接。更新请求会连接 GitHub。若安装目录不可写、系统策略阻止安装或校验失败，请从上方下载对应安装包，退出应用后手动升级。
 
 ### 怎么下载B站视频到电脑？
 
@@ -80,10 +88,10 @@
 
 Windows 安装版默认装在 `%LOCALAPPDATA%\Programs\Bdownload`，可从 Windows「已安装的应用」卸载。安装版和便携版共用当前用户的设置和下载记录。卸载不会删除已下载的视频和个人设置。
 
-Windows 程序和安装包尚未签名。在下载目录打开 PowerShell，运行下方命令，将输出值与[发行页的 SHA-256](https://github.com/RosyStorm/Bdownload/releases/latest) 核对。
+Windows 程序和安装包没有 Authenticode 签名。应用内的自动更新会另外验证发布者签名的更新清单。在下载目录打开 PowerShell，运行下方命令，将输出值与[发行页的 SHA-256](https://github.com/RosyStorm/Bdownload/releases/latest) 核对。
 
 ```powershell
-Get-FileHash .\Bdownload-Setup-1.6.0-x64.exe -Algorithm SHA256
+Get-FileHash .\Bdownload-Setup-1.7.0-x64.exe -Algorithm SHA256
 # 如果下载的是便携版，请改用下面这条命令
 Get-FileHash .\Bdownload-win-x64.zip -Algorithm SHA256
 ```
@@ -188,6 +196,8 @@ Get-FileHash .\Bdownload-win-x64.zip -Algorithm SHA256
 
 请复制具体视频的播放页或分享链接。首页、个人主页和专栏网址无法定位单条视频。先确认浏览器能直接播放，再复制新链接重试。站点限流或网络超时时可稍后重试。
 
+如果显示 HTTP 412，说明 B 站拒绝了当前网络发出的请求。请先用同一网络打开原网页确认播放情况，稍后再试。
+
 如果多个公开 B 站视频持续解析失败，请先检查是否有新版。Mac 请完整更新应用。Windows 还可退出程序，从 [yt-dlp 官方发行页](https://github.com/yt-dlp/yt-dlp/releases) 获取适用于 Windows x64 的版本并替换 `tools\yt-dlp.exe`。
 
 </details>
@@ -224,7 +234,7 @@ dotnet run --project .\tests\Checks.csproj -c Release
 
 - `.\setup-tools.ps1 -VerifyOnly` 离线核对已有组件。应用通过独立进程使用 [yt-dlp](https://github.com/yt-dlp/yt-dlp) 和 [FFmpeg / FFprobe](https://ffmpeg.org/)，随附版本、来源和许可见 [tools/licenses](./tools/licenses)。
 - `.\build.ps1 -Package` 在项目根目录生成便携包。使用 `.\installer\build-installer.ps1 -SmokeTest` 可在隔离目录验证安装、覆盖安装、卸载和文件保留。详见[安装包构建说明](./installer/README.md)。
-- 维护者公开发布新版后，可运行 `.\installer\build-installer.ps1 -FinalizeRelease -Preview` 核对清单，再去掉 `-Preview` 清理已在 GitHub 备份且校验一致的本地旧安装包。
+- 维护者请在发布前生成并附上[签名更新清单](./installer/README.md#生成自动更新清单)。公开发布新版后，可运行 `.\installer\build-installer.ps1 -FinalizeRelease -Preview` 核对清单，再去掉 `-Preview` 清理已在 GitHub 备份且校验一致的本地旧安装包。
 
 联网测试会把文件保存到 `.check`。请将示例中的占位符替换为有权使用的公开视频链接。视频号联网测试会启用上文提到的第三方解析服务。
 

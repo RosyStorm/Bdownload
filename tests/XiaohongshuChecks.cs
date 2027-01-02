@@ -12,6 +12,8 @@ internal static class XiaohongshuChecks
     private const string Note = "https://www.xiaohongshu.com/explore/" + Id;
     private const string Share = "https://www.xiaohongshu.com/discovery/item/" + Id + "?type=video&xsec_token=SECRET";
     private const string Overseas = "https://www.rednote.com/discovery/item/" + Id + "?type=video&xsec_token=SECRET";
+    private const string OverseasMedia = "https://sns-v28.rednotecdn.com/play.mp4?sign=SECRET";
+    private const string OverseasBackup = "https://sns-video-default.rednotecdn.com/backup.mp4";
     private const string Primary = "https://sns-video-v4.xhscdn.com/stream/video.mp4?sign=SECRET";
     private const string Backup = "https://sns-bak-v1.xhscdn.com/backup.mp4";
     private const string Original = "https://sns-video-bd.xhscdn.com/raw/mock.mp4";
@@ -48,6 +50,13 @@ internal static class XiaohongshuChecks
         await Reject("rednote-login", (Note, Redirect("https://www.rednote.com/login?xsec_token=SECRET")));
         await Reject("rednote-early", (Short, Redirect(Overseas)));
         await Reject("rednote-private", (Note, Redirect(Overseas)), (Overseas, Page(allowed: false)));
+        await Reject("rednote-no-redirect", (Note, Page(url: OverseasMedia)));
+        await Reject("rednote-wrong-cdn", (Note, Redirect(Overseas)),
+            (Overseas, Page(url: OverseasMedia.Replace("sns-v28", "other"))));
+        await Reject("rednote-cdn-lookalike", (Note, Redirect(Overseas)),
+            (Overseas, Page(url: OverseasMedia.Replace(".com/", ".com.example/"))));
+        await Reject("rednote-cdn-redirect", (Note, Redirect(Overseas)), (Overseas, Page(url: OverseasMedia)),
+            (OverseasMedia, Redirect(OverseasBackup.Replace("https:", "http:"))));
         await Reject("login", (Short, Redirect("https://www.xiaohongshu.com/404/login")));
         await Reject("wrong-id", (Note, Page(noteId: "660000000000000012345abc")));
         await Reject("image", (Note, Page(type: "normal")));
@@ -70,8 +79,8 @@ internal static class XiaohongshuChecks
         await new DownloadEngine(tools, existing).DownloadAsync(request, existing, token);
         Check(existing.Done && existing.Saved?.File == path, "The full link must reuse the short link's file");
 
-        using var overseas = new Script((Short, Redirect(Share)), (Share, Redirect(Overseas)), (Overseas, Page()),
-            (Primary, Video(sample)));
+        using var overseas = new Script((Short, Redirect(Share)), (Share, Redirect(Overseas)),
+            (Overseas, Page(url: OverseasMedia)), (OverseasMedia, Redirect(OverseasBackup)), (OverseasBackup, Video(sample)));
         var international = request with { Link = Short, Folder = Path.Combine(root, "海外") };
         await new DownloadEngine(tools, overseas).DownloadAsync(international, overseas, token);
         Check(overseas.Done && overseas.Saved?.File is { } overseasPath &&
@@ -119,6 +128,8 @@ internal static class XiaohongshuChecks
                 $"Unexpected Xiaohongshu request at step {index + 1}");
             Check(request.Headers.Authorization == null && !request.Headers.Contains("Cookie") &&
                 request.Headers.Referrer?.Query is null or "", "Unexpected credentials");
+            if (request.RequestUri!.Host.EndsWith(".rednotecdn.com", StringComparison.Ordinal))
+                Check(request.Headers.Referrer?.AbsoluteUri == "https://www.rednote.com/", "Unexpected RedNote referrer");
             return Task.FromResult(steps[index++].Reply);
         }
 

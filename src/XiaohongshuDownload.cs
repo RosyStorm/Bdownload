@@ -2,6 +2,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Bdownload;
 
@@ -24,8 +25,8 @@ internal sealed partial class DownloadEngine
         try
         {
             progress.Report(new("", "小红书  ·  正在读取公开视频笔记…"));
-            var (id, html) = await XhsPageAsync(client, request.Link, token);
-            var note = ReadXhsNote(html, id, request.NoWatermark);
+            var (id, html, redNote) = await XhsPageAsync(client, request.Link, token);
+            var note = ReadXhsNote(html, id, request.NoWatermark, redNote);
             var name = SafeTitle(note.Title.Split('#', 2)[0].TrimEnd(' ', '·'));
             foreach (var source in note.Sources)
             {
@@ -36,7 +37,7 @@ internal sealed partial class DownloadEngine
                 if (await ReportExistingAsync(path, title, progress, token, request.Mode, source.Seconds)) return;
 
                 progress.Report(new(title, "小红书  ·  正在连接视频服务器…"));
-                using var media = await XhsVideoAsync(client, source.Url, token);
+                using var media = await XhsVideoAsync(client, source.Url, redNote, token);
                 if (media == null) continue;
                 await SaveDirectAsync(media, path, title, "小红书", progress, token, request.Mode, source.Seconds);
                 return;
@@ -51,7 +52,7 @@ internal sealed partial class DownloadEngine
         }
     }
 
-    private static async Task<(string Id, string Html)> XhsPageAsync(HttpClient client, string link, CancellationToken token)
+    private static async Task<(string Id, string Html, bool RedNote)> XhsPageAsync(HttpClient client, string link, CancellationToken token)
     {
         var uri = new Uri(link);
         string? id = null;
@@ -77,7 +78,7 @@ internal sealed partial class DownloadEngine
 
             using var response = await client.GetAsync(uri, token);
             if (response.StatusCode == HttpStatusCode.OK && id != null)
-                return (id, await response.Content.ReadAsStringAsync(token));
+                return (id, await response.Content.ReadAsStringAsync(token), uri.Host == "www.rednote.com");
             if ((int)response.StatusCode is not (301 or 302 or 303 or 307 or 308) ||
                 response.Headers.Location is not { } location || !Uri.TryCreate(uri, location, out var redirect))
                 throw new InvalidDataException(XhsUnavailable);
@@ -86,17 +87,20 @@ internal sealed partial class DownloadEngine
         throw new InvalidDataException("小红书链接跳转次数过多，请复制完整笔记链接。");
     }
 
-    private static bool XhsCdn(Uri uri) => PlainHttps(uri) &&
-        uri.Host.EndsWith(".xhscdn.com", StringComparison.OrdinalIgnoreCase);
+    // RedNote's public MP4 streams use numbered SNS hosts and a fallback.
+    // Permit those only after a validated same-note redirect to its page.
+    private static bool XhsCdn(Uri uri, bool redNote) => PlainHttps(uri) &&
+        (uri.Host.EndsWith(".xhscdn.com", StringComparison.OrdinalIgnoreCase) ||
+         (redNote && Regex.IsMatch(uri.Host, @"\Asns-(?:v[0-9]{1,3}|video-default)\.rednotecdn\.com\z")));
 
-    private static async Task<HttpResponseMessage?> XhsVideoAsync(HttpClient client, Uri uri, CancellationToken token)
+    private static async Task<HttpResponseMessage?> XhsVideoAsync(HttpClient client, Uri uri, bool redNote, CancellationToken token)
     {
         for (int hop = 0; hop < 4; hop++)
         {
-            if (!XhsCdn(uri)) throw new InvalidDataException("小红书视频跳转到了未支持的服务器，已停止下载。");
+            if (!XhsCdn(uri, redNote)) throw new InvalidDataException("小红书视频跳转到了未支持的服务器，已停止下载。");
             // A CDN request must never include the note's share token in its referrer.
             using var request = new HttpRequestMessage(HttpMethod.Get, uri)
-                { Headers = { Referrer = new Uri("https://www.xiaohongshu.com/") } };
+                { Headers = { Referrer = new Uri(redNote ? "https://www.rednote.com/" : "https://www.xiaohongshu.com/") } };
             HttpResponseMessage response;
             try { response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token); }
             catch (HttpRequestException) when (!token.IsCancellationRequested) { return null; }
@@ -112,7 +116,7 @@ internal sealed partial class DownloadEngine
         return null;
     }
 
-    private static XhsNote ReadXhsNote(string html, string id, bool preferClean)
+    private static XhsNote ReadXhsNote(string html, string id, bool preferClean, bool redNote)
     {
         using var state = XhsState(html);
         var map = Field(Field(state.RootElement, "note"), "noteDetailMap");
@@ -172,7 +176,7 @@ internal sealed partial class DownloadEngine
                 {
                     // Some public pages still advertise HTTP. Use TLS without rewriting the signed path/query.
                     if (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase)) url = "https://" + url[7..];
-                    if (candidates.Count < 8 && Uri.TryCreate(url, UriKind.Absolute, out var uri) && XhsCdn(uri) &&
+                    if (candidates.Count < 8 && Uri.TryCreate(url, UriKind.Absolute, out var uri) && XhsCdn(uri, redNote) &&
                         candidates.All(s => s.Url != uri))
                         candidates.Add(new(uri, duration > 0 ? duration : seconds));
                 }

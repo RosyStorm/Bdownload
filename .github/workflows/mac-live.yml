@@ -1,6 +1,11 @@
 name: Mac live downloads
 on:
   workflow_dispatch:
+    inputs:
+      allow_wechat_resolver:
+        description: 'Allow the third-party resolver for the supplied public Channels link'
+        type: boolean
+        default: false
   push:
     branches: [macos-live]
 
@@ -50,5 +55,5 @@ jobs:
       - name: Verify five downloads and decode both tracks
         env:
           BDOWNLOAD_LIVE: ${{ secrets.BDOWNLOAD_MAC_LIVE_17 }}
-          BDOWNLOAD_TEST_WECHAT_RESOLVER: '1'
+          BDOWNLOAD_TEST_WECHAT_RESOLVER: ${{ (inputs.allow_wechat_resolver || github.event_name == 'push') && '1' || '0' }}
         run: dotnet mac-tests/bin/Release/net8.0/MacChecks.dll "$RUNNER_TEMP/Bdownload.app/Contents/Helpers" --live

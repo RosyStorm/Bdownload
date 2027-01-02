@@ -12,6 +12,17 @@
 
 首次运行从 [NSIS 官方发布目录](https://sourceforge.net/projects/nsis/files/NSIS%203/3.13/) 下载 `nsis-3.13.zip` 到 `.check\installer`，每次构建均按 [Chocolatey 公布的 SHA-256](https://community.chocolatey.org/packages/nsis.portable/3.13.0) 核验后解压。可提前将同一压缩包放到该目录以便离线构建。编译器只在项目内运行，许可证见压缩包中的 `COPYING`。安装器使用项目图标、简体中文向导和 LZMA 压缩。
 
+## 生成自动更新清单
+
+从 v1.7.0 开始，安装版在退出时通过独立进程安装已验证的新版本。Windows 通过当前用户的 NSIS 安装包覆盖安装，Mac 在原目录旁临时展开新应用，校验签名、应用标识、架构和版本，替换失败时尝试恢复旧应用。Windows 便携版只检查版本，避免覆盖用户自行整理的文件。
+
+1. 同步修改 `src/Bdownload.csproj` 和 `mac/Bdownload.Mac.csproj` 的三段式版本号。构建并验证 Windows 安装包、ZIP、两个 Mac 架构的 DMG，把成品放在仓库根目录。请先确认二进制文件与各构建记录的 SHA-256 对得上。
+2. 在发布者的 Windows 账户中用 PowerShell 7 运行 `.\installer\sign-update.ps1`。脚本生成 `Bdownload-update.json`，包含三个安装包的版本、文件名、长度、SHA-256 与 ECDSA P-256 签名。若更改任何安装包，请重新签名。
+3. 在同一个正式版草稿中上传四个下载文件和 `Bdownload-update.json`，检查远端文件的长度与摘要，设置为最新正式版后发布。客户端从 `https://github.com/RosyStorm/Bdownload/releases/latest/download/Bdownload-update.json` 获取清单。请勿更改附件名或只上传安装包。缺少有效签名时客户端不会自动安装。
+4. 用旧版本的「更新」检查已发布清单。v1.6.0 及更早版本需手动升级。开发时 `tests/UpdateChecks.cs` 使用一次性测试密钥，`installer/update-checks` 在隔离目录验证真实的安装逻辑。
+
+验证公钥位于 `src/UpdateKey.cs`。签名私钥由 Windows DPAPI 绑定到创建它的用户配置，保存在仓库外的 `%LOCALAPPDATA%\BdownloadPublisher\release-signing-key.dpapi`。不要提交、上传或公开密钥。请保留原发布账户及其密钥的安全备份。单独复制该文件到另一账户不能解密。初始化选项仅供首次建立独立发布身份，不能用于日常更新。若丢失原密钥，已安装的客户端无法自动信任新密钥，需要手动升级。
+
 ## 正式发布后校验与清理
 
 将同一版本的安装包和便携包上传到 GitHub，公开发布并设为最新正式版。在发布流程的最后一步运行下方命令。普通打包和隔离测试都会保留旧安装包。
