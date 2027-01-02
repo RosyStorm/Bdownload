@@ -12,11 +12,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-15
+          - runner: macos-26
             cpu: arm64
             rid: osx-arm64
             hash: 824e70109540caafe2a34233348d0ed4eaf5e880a13209df9e9d26427a73bbb7
-          - runner: macos-15-intel
+          - runner: macos-26-intel
             cpu: x86_64
             rid: osx-x64
             hash: e8653d57d55a6b0c8d505fd4fb50d3ca9860b3eaa34377c82b9efc92db562f72

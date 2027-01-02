@@ -59,7 +59,13 @@ internal sealed partial class DownloadEngine
         {
             // Retain the official redirect URL, including the original public share parameters.
             // Validate its normalized note ID before each request. Never follow login or error pages.
-            if (!PlainHttps(uri) || BiliLinks.ParseXiaohongshu(uri.AbsoluteUri) is not { } canonical)
+            if (!PlainHttps(uri)) throw new InvalidDataException(XhsUnavailable);
+            // Some regions redirect an already identified note to RedNote.
+            // Reuse the original path/token validator, but request the unmodified
+            // official redirect and never accept a different note or a login page.
+            var identity = id != null && uri.Host == "www.rednote.com"
+                ? new UriBuilder(uri) { Host = "www.xiaohongshu.com" }.Uri : uri;
+            if (BiliLinks.ParseXiaohongshu(identity.AbsoluteUri) is not { } canonical)
                 throw new InvalidDataException(XhsUnavailable);
             if (uri.Host != "xhslink.com")
             {

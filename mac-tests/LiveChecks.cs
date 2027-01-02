@@ -118,7 +118,7 @@ internal sealed class LiveChecks : IProgress<Transfer>
         {
             var response = await base.SendAsync(request, token);
             var host = request.RequestUri!.Host;
-            if (host is "xhslink.com" or "www.xiaohongshu.com" or "xiaohongshu.com")
+            if (host is "xhslink.com" or "www.xiaohongshu.com" or "xiaohongshu.com" or "www.rednote.com")
             {
                 var next = response.Headers.Location is { } loc ? new Uri(request.RequestUri, loc) : null;
                 var path = next?.AbsolutePath ?? "";
