@@ -28,4 +28,5 @@ jobs:
         run: |
           test "$(uname -m)" = "${{ matrix.cpu }}"
           sw_vers
-          swift mac-tests/PageStatus.swift
+          swiftc -O mac/BiliPage.swift -o "$RUNNER_TEMP/bili-page"
+          "$RUNNER_TEMP/bili-page" "$BDOWNLOAD_BILI_LIVE" 1 | python3 -c 'import json,sys; x=json.load(sys.stdin); print("WebKit verified media",len(x["play"]["data"]["dash"]["video"]),len(x["play"]["data"]["dash"]["audio"]))'
