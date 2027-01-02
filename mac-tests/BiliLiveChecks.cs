@@ -19,8 +19,9 @@ internal sealed class BiliLiveChecks(string label) : IProgress<Transfer>
             outputs++;
             file = transfer.File;
         }
+        else if (transfer.Detail.Contains("WebKit")) Step("HTTP 412 · public WebKit player");
         else if (transfer.Detail.Contains("正在合并")) Step("merge");
-        else if (stage == "metadata" && transfer.Percent.HasValue) Step("transfer");
+        else if (stage != "merge" && transfer.Percent.HasValue) Step("transfer");
     }
 
     private void Step(string name)

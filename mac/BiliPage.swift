@@ -7,15 +7,22 @@ let args = CommandLine.arguments
 guard args.count == 3,
       args[1].range(of: #"\A(?:BV[0-9a-zA-Z]{10}|av[1-9][0-9]{0,17})\z"#, options: .regularExpression) != nil,
       let page = Int32(args[2]), page > 0, String(page) == args[2] else { exit(2) }
-let videoID = args[1]
 
 let app = NSApplication.shared
 _ = app.setActivationPolicy(.accessory)
 
 final class PublicPage: NSObject, WKNavigationDelegate {
+    private let videoID: String
+    private let page: Int32
     private var view: WKWebView!
     private var accepted = false
     private var generation = 0
+
+    init(videoID: String, page: Int32) {
+        self.videoID = videoID
+        self.page = page
+        super.init()
+    }
 
     func load() {
         let config = WKWebViewConfiguration()
@@ -47,6 +54,8 @@ final class PublicPage: NSObject, WKNavigationDelegate {
         view = nil
         if let output = output {
             FileHandle.standardOutput.write(Data((output + "\n").utf8))
+        } else {
+            FileHandle.standardError.write(Data("BiliPage unavailable (\(code))\n".utf8))
         }
         exit(code)
     }
@@ -93,12 +102,12 @@ final class PublicPage: NSObject, WKNavigationDelegate {
                 guard json.utf8.count <= 2_097_152,
                       let result = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String:Any],
                       let video = result["state"] as? [String:Any],
-                      let current = video["p"] as? Int, current == Int(page),
+                      let current = video["p"] as? Int, current == Int(self.page),
                       result["play"] is [String:Any] else { self.finish(4) }
-                if videoID.hasPrefix("BV") {
-                    guard video["bvid"] as? String == videoID else { self.finish(4) }
+                if self.videoID.hasPrefix("BV") {
+                    guard video["bvid"] as? String == self.videoID else { self.finish(4) }
                 } else {
-                    guard String(describing: video["aid"] ?? "") == String(videoID.dropFirst(2)) else { self.finish(4) }
+                    guard String(describing: video["aid"] ?? "") == String(self.videoID.dropFirst(2)) else { self.finish(4) }
                 }
                 self.finish(0, json)
             }
@@ -113,9 +122,10 @@ final class PublicPage: NSObject, WKNavigationDelegate {
             const root = window.__INITIAL_STATE__, play = window.__playinfo__;
             if (!root || !play) return null;
             const video = root.videoData, data = play.data;
-            const deny = value => value === true || Number(value) > 0;
+            if (play.code === undefined || (play.code === 0 && !data)) return null;
+            const deny = value => ![undefined, null, false, "false", 0, "0", ""].includes(value);
             if (play.code !== 0 || !data || Number(root.error?.code || 0) !== 0 ||
-                [data.is_preview, data.need_login, data.needLogin, data.need_pay, data.drm_type].some(deny)) return "denied";
+                [data.is_preview, data.need_login, data.needLogin, data.need_pay, data.drm_type, data.is_drm].some(deny)) return "denied";
             if (!video || !video.title || !video.bvid || !video.aid || !video.pages?.length) return null;
             if (video.state !== 0 || !video.rights || [video.is_private, video.is_upower_exclusive,
                 video.is_upower_preview, video.rights.pay, video.rights.is_stein_gate,
@@ -133,20 +143,24 @@ final class PublicPage: NSObject, WKNavigationDelegate {
                 "only_vip_download","no_share","no_background","is_cooperation"]);
             state.pages = video.pages.map(p => take(p, ["cid","page","part","duration"]));
             if (!(data.dash?.video?.length || data.durl?.length)) return null;
-            const media = take(data, ["quality","timelength","format","video_codecid","is_preview","drm_type"]);
+            const media = take(data, ["quality","timelength","format","video_codecid","is_preview","drm_type",
+                "is_drm","need_login","needLogin","need_pay"]);
             const track = t => take(t, ["id","baseUrl","base_url","backupUrl","backup_url","bandwidth",
-                "mimeType","mime_type","codecs","width","height","frameRate","frame_rate","codecid"]);
+                "mimeType","mime_type","codecs","width","height","frameRate","frame_rate","codecid","drm_type","is_drm"]);
             if (data.dash) media.dash = {
                 duration: data.dash.duration,
                 video: (data.dash.video || []).map(track),
                 audio: (data.dash.audio || []).map(track)
             };
-            if (data.durl) media.durl = data.durl.map(d => take(d, ["url","backup_url","length","order","size"]));
+            if (data.durl) {
+                if (data.durl.some(d => deny(d.drm_type) || deny(d.is_drm))) return "denied";
+                media.durl = data.durl.map(d => take(d, ["url","backup_url","length","order","size"]));
+            }
             return JSON.stringify({state, play:{code:0, data:media}});
         })()
         """#
 }
 
-let request = PublicPage()
+let request = PublicPage(videoID: args[1], page: page)
 request.load()
 app.run()

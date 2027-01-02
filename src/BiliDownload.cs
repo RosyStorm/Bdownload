@@ -25,7 +25,7 @@ internal sealed partial class DownloadEngine
     }
 
     internal async Task DownloadBiliPartsAsync(DownloadRequest request, IProgress<Transfer> progress,
-        CancellationToken token, Func<string, string, IEnumerable<string>> arguments)
+        CancellationToken token, Func<string, string, IEnumerable<string>> arguments, string? playInfo = null)
     {
         var cache = Path.Combine(request.Folder, ".Bdownload");
         // Only incomplete transfers need stable paths for resuming. Never reuse a failed mux as a final file.
@@ -121,11 +121,18 @@ internal sealed partial class DownloadEngine
 
         try
         {
-            await ExecuteAsync("yt-dlp", arguments(partials, ready), ReadLineAsync, token);
+            await ExecuteAsync("yt-dlp", arguments(partials, ready), ReadLineAsync, token, playInfo);
             if (count == 0 || part.Id.Length > 0)
                 throw new InvalidDataException("未完整下载视频，请确认网页能正常播放并检查分 P 编号。");
         }
         catch (ExistingPart existing) { await PublishAsync(existing.Result); }
+        catch (InvalidDataException e) when (e.Message == Bili412 && OperatingSystem.IsMacOS() &&
+            playInfo == null && count == 0 && part.Id.Length == 0 &&
+            request.Link.StartsWith("https://www.bilibili.com/video/", StringComparison.Ordinal) &&
+            File.Exists(ToolPath(tools, "bili-page")))
+        {
+            await DownloadBiliPageAsync(request, progress, tools, token);
+        }
         finally
         {
             // ready is unique to this job. Keep .part data in the parent for a subsequent retry.

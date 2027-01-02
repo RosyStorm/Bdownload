@@ -28,6 +28,7 @@ try
 {
     var root = work.FullName;
     LinkChecks.Run();
+    BiliPageChecks.Run();
     await UpdateChecks.RunAsync();
     CheckHistory(root);
     await EngineChecks.RunAsync(tools, root, online: false);
