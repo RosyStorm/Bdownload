@@ -80,11 +80,30 @@ internal sealed class LiveChecks : IProgress<Transfer>
                     error = Regex.Match(e.Message, @"（([A-Za-z0-9.-]+)）").Groups[1].Value;
                 if (e is HttpRequestException http) error = http.StatusCode?.ToString() ?? http.HttpRequestError.ToString();
                 Console.WriteLine($"FAIL {labels[i]} at {stage} ({e.GetType().Name}) {error[..Math.Min(90, error.Length)]}");
+                if (i == 0 && !token.IsCancellationRequested) await BiliStatusAsync(input[i], token);
             }
             finally { root.Delete(true); }
         }
         Console.WriteLine($"{labels.Length - failed}/{labels.Length} online checks passed");
         return failed == 0 ? 0 : 1;
+    }
+
+    private static async Task BiliStatusAsync(string url, CancellationToken token)
+    {
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36");
+        var id = new Uri(BiliLinks.Parse(url).Single()).Segments[^1].Trim('/');
+        foreach (var path in new[] { $"https://www.bilibili.com/video/{id}/", $"https://api.bilibili.com/x/web-interface/view?bvid={id}" })
+        {
+            try
+            {
+                using var response = await client.GetAsync(path, token);
+                var text = await response.Content.ReadAsStringAsync(token);
+                var code = Regex.Match(text, "^\\s*\\{\\s*\\\"code\\\"\\s*:\\s*(-?\\d+)").Groups[1].Value;
+                Console.WriteLine($"Bilibili {new Uri(path).Host} HTTP {(int)response.StatusCode}, code {code}, public media {text.Contains("__playinfo__")}");
+            }
+            catch (Exception e) { Console.WriteLine($"Bilibili diagnostic {e.GetType().Name}"); }
+        }
     }
 
     private sealed class ReportHttp : DelegatingHandler
@@ -101,12 +120,12 @@ internal sealed class LiveChecks : IProgress<Transfer>
             var host = request.RequestUri!.Host;
             if (host is "xhslink.com" or "www.xiaohongshu.com" or "xiaohongshu.com")
             {
-                var next = response.Headers.Location;
+                var next = response.Headers.Location is { } loc ? new Uri(request.RequestUri, loc) : null;
                 var path = next?.AbsolutePath ?? "";
                 string page = path.Contains("login") ? "login" : path.Contains("404") ? "not found" :
                     path.Contains("explore") ? "explore" : path.Contains("discovery") ? "discovery" :
                     path.Contains("captcha") ? "captcha" : path.Contains("error") ? "error" : "other";
-                Console.WriteLine($"Note page HTTP {(int)response.StatusCode}, redirect {page}, length {response.Content.Headers.ContentLength}");
+                Console.WriteLine($"Note page HTTP {(int)response.StatusCode}, redirect {next?.Scheme} {next?.Host} {page}, same note {request.RequestUri.Segments[^1] == next?.Segments[^1]}");
             }
             return response;
         }

@@ -11,6 +11,7 @@ internal sealed partial class DownloadEngine
         "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
     private const string NoCleanStream = "这条作品暂时无法下载无水印版。可取消勾选后重新添加链接，保存分享版。";
     private sealed record DouyinPost(string Title, Uri Media, double Seconds);
+    private sealed class RefreshDouyinRoute : Exception { }
 
     private async Task DownloadDouyinAsync(DownloadRequest request, IProgress<Transfer> progress,
         CancellationToken token, HttpMessageHandler? handler)
@@ -40,26 +41,42 @@ internal sealed partial class DownloadEngine
             var path = Path.Combine(request.Folder, $"{prefix} {SafeTitle(shortTitle)} - {id}.mp4");
             if (await ReportExistingAsync(path, title, progress, token, request.Mode, post.Seconds)) return;
 
-            var uri = post.Media;
-            for (int hop = 0; hop < 5; hop++)
+            // A player can assign a dead CDN node. Ask that same public player for
+            // a new route once, without modifying the signed CDN address.
+            try
             {
-                if (!ValidDouyinMedia(uri, redirected: hop > 0))
-                    throw new InvalidDataException($"暂不支持此抖音视频服务器（{uri.Host}），请稍后重试。");
-                if (clean && (uri.AbsolutePath.Split('/').Contains("playwm", StringComparer.OrdinalIgnoreCase) ||
-                    uri.Query.TrimStart('?').Split('&').Any(s => s.StartsWith("logo_name=", StringComparison.OrdinalIgnoreCase))))
-                    throw new InvalidDataException(NoCleanStream);
-                using var video = await DouyinGetAsync(client, uri, "视频服务器", progress, token, page);
-                if (RedirectTarget(video, uri) is { } redirect)
-                {
-                    uri = redirect;
-                    continue;
-                }
-                if (clean && !IsVideoResponse(video))
-                    throw new InvalidDataException(NoCleanStream);
-                await SaveDirectAsync(video, path, title, "抖音", progress, token, request.Mode, post.Seconds);
-                return;
+                await DownloadMediaAsync(canRefresh: PublicDouyinPlayer(post.Media) != null);
             }
-            throw new InvalidDataException("抖音视频地址跳转次数过多，请稍后重试。");
+            catch (RefreshDouyinRoute)
+            {
+                progress.Report(new("", "抖音视频服务器连接异常，正在重新获取播放地址…"));
+                await DownloadMediaAsync(canRefresh: false);
+            }
+
+            async Task DownloadMediaAsync(bool canRefresh)
+            {
+                var uri = post.Media;
+                for (int hop = 0; hop < 5; hop++)
+                {
+                    if (!ValidDouyinMedia(uri, redirected: hop > 0))
+                        throw new InvalidDataException($"暂不支持此抖音视频服务器（{uri.Host}），请稍后重试。");
+                    if (clean && (uri.AbsolutePath.Split('/').Contains("playwm", StringComparer.OrdinalIgnoreCase) ||
+                        uri.Query.TrimStart('?').Split('&').Any(s => s.StartsWith("logo_name=", StringComparison.OrdinalIgnoreCase))))
+                        throw new InvalidDataException(NoCleanStream);
+                    using var video = await DouyinGetAsync(client, uri, "视频服务器", progress, token, page,
+                        canRefresh: canRefresh && hop > 0);
+                    if (RedirectTarget(video, uri) is { } redirect)
+                    {
+                        uri = redirect;
+                        continue;
+                    }
+                    if (clean && !IsVideoResponse(video))
+                        throw new InvalidDataException(NoCleanStream);
+                    await SaveDirectAsync(video, path, title, "抖音", progress, token, request.Mode, post.Seconds);
+                    return;
+                }
+                throw new InvalidDataException("抖音视频地址跳转次数过多，请稍后重试。");
+            }
         }
         catch (Exception e) when (e is HttpRequestException or HttpIOException)
         {
@@ -76,9 +93,9 @@ internal sealed partial class DownloadEngine
     // once a video starts streaming, never restart or append to it implicitly.
     private static async Task<HttpResponseMessage> DouyinGetAsync(HttpClient client, Uri uri, string stage,
         IProgress<Transfer> progress, CancellationToken token, Uri? referer = null,
-        HttpCompletionOption completion = HttpCompletionOption.ResponseHeadersRead)
+        HttpCompletionOption completion = HttpCompletionOption.ResponseHeadersRead, bool canRefresh = false)
     {
-        const int retries = 2;
+        int retries = canRefresh ? 1 : 2;
         for (int attempt = 0; ; attempt++)
         {
             token.ThrowIfCancellationRequested();
@@ -119,6 +136,7 @@ internal sealed partial class DownloadEngine
                 reason = "响应超时";
             }
 
+            if (canRefresh && attempt == retries) throw new RefreshDouyinRoute();
             if (attempt == retries)
                 throw new InvalidDataException($"抖音{stage}{reason}，已重试 {retries} 次，请稍后再试。");
             progress.Report(new("", $"抖音{stage}{reason}，正在重试（{attempt + 1}/{retries}）…"));
@@ -129,12 +147,13 @@ internal sealed partial class DownloadEngine
     private static bool PlainHttps(Uri uri) =>
         uri.IsAbsoluteUri && uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort && uri.UserInfo.Length == 0;
 
-    // The official player sometimes routes a share via a dynamic bdcgslb node.
-    // Accept that domain only after a trusted playback URL issued a redirect.
+    // The official player may use a dynamic bdcgslb node or the overseas
+    // routing endpoint. Neither is accepted as a starting URL from a page.
     private static bool ValidDouyinMedia(Uri uri, bool redirected = false) => PlainHttps(uri) &&
         (uri.Host is "aweme.snssdk.com" or "www.iesdouyin.com" or "www.douyin.com" ||
             uri.Host.EndsWith(".douyinvod.com", StringComparison.OrdinalIgnoreCase) ||
-            (redirected && uri.Host.EndsWith(".bdcgslb.com", StringComparison.OrdinalIgnoreCase)));
+            (redirected && (uri.Host.EndsWith(".bdcgslb.com", StringComparison.OrdinalIgnoreCase) ||
+                uri.Host == "v5-dy-ov-experiment.zjcdn.com")));
 
     private static Uri? RedirectTarget(HttpResponseMessage response, Uri source)
     {

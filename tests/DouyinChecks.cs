@@ -23,6 +23,7 @@ internal static class DouyinChecks
     private const string CleanPlay = "https://aweme.snssdk.com/aweme/v1/play/?line=0&ratio=720p&video_id=mock";
     private const string Media = "https://v1.douyinvod.com/foo.mp4";
     private const string Node = "https://mock-route.bdcgslb.com/foo.mp4?token=SECRET";
+    private const string Overseas = "https://v5-dy-ov-experiment.zjcdn.com/mock.mp4?token=SECRET";
 
     public static async Task RunAsync(string tools, string output)
     {
@@ -64,6 +65,11 @@ internal static class DouyinChecks
         await RejectAsync("untrusted-player", (Share, Page(url: Play.Replace("snssdk.com", "snssdk.com.example"))));
         await RejectAsync("untrusted-cdn", (Share, Page()), (Play, Redirect(Media.Replace("douyinvod.com", "douyinvod.com.example"))));
         await RejectAsync("direct-node", (Share, Page(url: Node)));
+        await RejectAsync("direct-overseas", (Share, Page(url: Overseas)));
+        await RejectAsync("different-overseas-host", (Share, Page()), (Play, Redirect(Overseas.Replace("v5-dy-ov-experiment", "other"))));
+        await RejectAsync("fake-overseas", (Share, Page()), (Play, Redirect(Overseas.Replace(".com/", ".com.example/"))));
+        await RejectAsync("overseas-downgrade", (Share, Page()), (Play, Redirect(Overseas.Replace("https:", "http:"))));
+        await RejectAsync("overseas-redirect", (Share, Page()), (Play, Redirect(Overseas)), (Overseas, Redirect("https://example.com/")));
         await RejectAsync("fake-node", (Share, Page()), (Play, Redirect(Node.Replace(".com/", ".com.example/"))));
         await RejectAsync("wrong-node-port", (Share, Page()), (Play, Redirect(Node.Replace(".com/", ".com:8080/"))));
         await RejectAsync("node-downgrade", (Share, Page()), (Play, Redirect(Node.Replace("https:", "http:"))));
@@ -93,6 +99,14 @@ internal static class DouyinChecks
             (Node, Fault(HttpRequestError.ResponseEnded)), (Node, Fault(HttpRequestError.ResponseEnded)),
             (Node, Fault(HttpRequestError.ResponseEnded)));
         Check(exhausted.Contains("视频服务器"), "CDN failure omitted the server stage");
+        await RejectAsync("refresh-rate-limit", (Share, Page(url: SharePlay)), (SharePlay, Redirect(Node)),
+            (Node, new(HttpStatusCode.TooManyRequests)));
+        await RejectAsync("refresh-certificate", (Share, Page(url: SharePlay)), (SharePlay, Redirect(Node)),
+            (Node, Fault(HttpRequestError.SecureConnectionError, new AuthenticationException("SECRET"))));
+        await RejectAsync("refresh-bounded", (Share, Page(url: SharePlay)), (SharePlay, Redirect(Node)),
+            (Node, Fault(HttpRequestError.ResponseEnded)), (Node, Fault(HttpRequestError.ConnectionError)),
+            (SharePlay, Redirect(Media)), (Media, Fault(HttpRequestError.ResponseEnded)),
+            (Media, Fault(HttpRequestError.ResponseEnded)), (Media, Fault(HttpRequestError.ResponseEnded)));
 
         foreach (var status in new[] { HttpStatusCode.RequestTimeout, HttpStatusCode.BadGateway, HttpStatusCode.GatewayTimeout })
         {
@@ -127,6 +141,27 @@ internal static class DouyinChecks
         await new DownloadEngine(tools, routed).DownloadAsync(request with { Folder = Path.Combine(root, "分发节点") }, routed, token);
         Check(routed.Complete && routed.Saved?.File is { } routedFile &&
             sample.SequenceEqual(await File.ReadAllBytesAsync(routedFile, token)), "Missing MP4 from the redirected node");
+
+        using var overseas = new Script((Share, Page()), (Play, Redirect(Overseas)), (Overseas, Video(sample)));
+        await new DownloadEngine(tools, overseas).DownloadAsync(request with { Folder = Path.Combine(root, "海外分发") }, overseas, token);
+        Check(overseas.Complete && overseas.Saved?.File is { } remoteFile &&
+            sample.SequenceEqual(await File.ReadAllBytesAsync(remoteFile, token)), "Overseas CDN did not return the expected file");
+
+        // Simulate a dead redirected CDN. Replay only the original public player,
+        // preserving the selected version and rechecking every new redirect.
+        foreach (bool clean in new[] { false, true })
+        {
+            var player = clean ? CleanPlay : SharePlay;
+            using var stale = new Script((Share, Page(url: SharePlay)), (player, Redirect(Media)), (Media, Redirect(Node)),
+                (Node, new Failure(new TaskCanceledException("SECRET"))), (Node, new Failure(new TaskCanceledException("SECRET"))),
+                (player, Redirect(Media)), (Media, Video(sample)));
+            var refreshed = request with { Folder = Path.Combine(root, "重新获取" + clean), NoWatermark = clean };
+            await new DownloadEngine(tools, stale).DownloadAsync(refreshed, stale, token);
+            Check(stale.Complete && stale.Saved?.File is { } filePath && sample.SequenceEqual(await File.ReadAllBytesAsync(filePath, token)),
+                "Refreshing a dead Douyin route did not recover the expected stream");
+        }
+        await RejectRequestAsync("refresh-clean-redirect", true, (Share, Page(url: SharePlay)), (CleanPlay, Redirect(Node)),
+            (Node, Fault(HttpRequestError.ConnectionError)), (Node, Fault(HttpRequestError.ConnectionError)), (CleanPlay, Redirect(SharePlay)));
 
         // A transient error repeats only the failed GET, retaining the exact signed URL.
         using var first = new Script((Short, Fault(HttpRequestError.NameResolutionError)), (Short, Redirect(Share + "?from=share")),
