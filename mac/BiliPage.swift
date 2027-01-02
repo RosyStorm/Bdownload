@@ -140,14 +140,14 @@ final class PublicPage: NSObject, WKNavigationDelegate {
                     if (q.get("bvid") !== root.bvid && (q.get("aid") || q.get("avid")) !== String(root.aid)) continue;
                     if (media && q.get("cid") !== String(root.cid)) continue;
                     cache[path] = null;
-                    fetch(url, {redirect:"error", credentials:"omit"}).then(r => r.ok ? r.json() : {code:-1})
-                        .then(info => cache[path] = info).catch(() => cache[path] = {code:-1});
+                    fetch(url, {redirect:"error", credentials:"include"}).then(r => r.ok ? r.json() : {code:r.status})
+                        .then(info => cache[path] = info).catch(() => cache[path] = {code:9999});
                     break;
                 }
                 return null;
             };
             const meta = read("/x/web-interface/wbi/view/detail", false);
-            if (meta && meta.code !== 0) return "denied";
+            if (meta && meta.code !== 0) return "waiting meta " + Math.abs(Number(meta.code));
             const video = meta?.data?.View;
             const active = player.getMediaInfo?.()?.playUrl;
             const play = active?.dash ? {code:0,data:active} : read("/x/player/wbi/playurl", true);
@@ -156,8 +156,8 @@ final class PublicPage: NSObject, WKNavigationDelegate {
             const data = play.data;
             if (play.code === undefined || (play.code === 0 && !data)) return null;
             const deny = value => ![undefined, null, false, "false", 0, "0", ""].includes(value);
-            if (play.code !== 0 || !data || Number(root.error?.code || 0) !== 0 ||
-                [data.is_preview, data.need_login, data.needLogin, data.need_pay, data.drm_type, data.is_drm].some(deny)) return "denied";
+            if (play.code !== 0 || !data || Number(root.error?.code || 0) !== 0) return "waiting play " + Math.abs(Number(play.code));
+            if ([data.is_preview, data.need_login, data.needLogin, data.need_pay, data.drm_type, data.is_drm].some(deny)) return "denied";
             if (!video || !video.title || !video.bvid || !video.aid || !video.pages?.length) return null;
             if (video.state !== 0 || !video.rights || [video.is_private, video.is_upower_exclusive,
                 video.is_upower_preview, video.rights.pay, video.rights.is_stein_gate,
