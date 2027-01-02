@@ -50,8 +50,32 @@ jobs:
           mv "$RUNNER_TEMP/tools/bili-page" "$RUNNER_TEMP/tools/bili-page-native"
           cat > "$RUNNER_TEMP/tools/bili-page" <<'SH'
           #!/bin/bash
-          exec "$RUNNER_TEMP/tools/bili-page-native" "$@" 2> >(tee "$RUNNER_TEMP/page-status" >&2)
+          "$RUNNER_TEMP/tools/bili-page-native" "$@" 2> >(tee "$RUNNER_TEMP/page-status" >&2) | python3 "$RUNNER_TEMP/check.py"
           SH
+          cat > "$RUNNER_TEMP/check.py" <<'PY'
+          import json,sys,os,urllib.request,urllib.parse,urllib.error
+          info=json.load(sys.stdin)
+          class Direct(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args):return None
+          opener=urllib.request.build_opener(Direct)
+          def probe(url):
+              u=urllib.parse.urlparse(url)
+              if not (u.scheme=='https' and not u.username and not u.password and u.port in (None,443) and (u.hostname.endswith(('.bilivideo.com','.bilivideo.cn')) or u.hostname=='upos-hz-mirrorakam.akamaized.net')):return
+              status=[]
+              for head in [{'Range':'bytes=0-1023'},{}]:
+                  try:
+                      req=urllib.request.Request(url,headers={'Referer':'https://player.bilibili.com/',**head})
+                      with opener.open(req,timeout=6) as f: status.append(f.status)
+                  except urllib.error.HTTPError as e: status.append(e.code)
+                  except Exception: status.append('error')
+              print("Mirror",u.hostname,*status,file=log)
+          with open(os.environ["RUNNER_TEMP"]+"/health","w") as log:
+              for k in ['video','audio']:
+                  track=info['play']['data']['dash'][k][0]
+                  for url in [track.get('baseUrl') or track.get('base_url')]+(track.get('backupUrl') or track.get('backup_url') or [])[:3]:
+                      if url: probe(url)
+          print(json.dumps(info))
+          PY
           chmod +x "$RUNNER_TEMP/tools/bili-page"
           mv "$RUNNER_TEMP/tools/yt-dlp" "$RUNNER_TEMP/tools/yt-real"
           cat > "$RUNNER_TEMP/tools/yt-dlp" <<'SH'
@@ -63,5 +87,6 @@ jobs:
           fi
           SH
           chmod +x "$RUNNER_TEMP/tools/yt-dlp"
+          (sleep 19; cat "$RUNNER_TEMP/health" || true) &
           trap 'grep -E "^BiliPage unavailable" "$RUNNER_TEMP/page-status" || true; grep -Eio "HTTP (Error )?[0-9]{3}|not available|unable to download|unable to extract|unsupported|invalid|missing|Traceback|[a-z]+Error|not found|requested format|permission denied|file name too long|already exists|failed to|line [0-9]{1,5}," "$RUNNER_TEMP/result" | head -30 || true' EXIT
           dotnet mac-tests/bin/Release/net8.0/MacChecks.dll "$RUNNER_TEMP/tools" --bili-live
