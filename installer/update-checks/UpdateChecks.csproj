@@ -4,8 +4,8 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <!-- This harness represents the first shipped auto-updating client. -->
-    <Version>1.7.0</Version>
+    <!-- This harness represents the v1.7.1 auto-updating client. -->
+    <Version>1.7.1</Version>
     <DefineConstants>$(DefineConstants);BDOWNLOAD_UPDATE_TESTS</DefineConstants>
   </PropertyGroup>
   <ItemGroup>

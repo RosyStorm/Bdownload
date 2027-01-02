@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 8.0.x
-      - name: Verify latest stable feed and real installer with the v1.7.0 client
+      - name: Verify latest stable feed and real installer with the v1.7.1 client
         shell: bash
         run: |
           set -euo pipefail

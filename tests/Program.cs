@@ -170,7 +170,7 @@ internal static class Program
         }
         var window = OpenWindow();
         await Capture(window, "empty");
-        Check(window.Quality.SelectedIndex == 4 && window.Empty.IsVisible && window.ResolverPanel.IsVisible &&
+        Check(window.Quality.SelectedIndex == 5 && window.Empty.IsVisible && window.ResolverPanel.IsVisible &&
             window.NoWatermark.IsVisible && window.NoWatermark.IsChecked == false &&
             window.Output.SelectedIndex == (int)OutputMode.Merged && window.KeepDanmaku.IsVisible &&
             window.KeepDanmaku.IsChecked == false, "Default form");

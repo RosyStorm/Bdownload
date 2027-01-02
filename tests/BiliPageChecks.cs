@@ -43,6 +43,14 @@ internal static class BiliPageChecks
 
         var parsed = DownloadEngine.ParseBiliPage(fixture.ToJsonString(), Id, 1);
         var request = new DownloadRequest("https://www.bilibili.com/video/" + Id, "out", 0, false);
+        foreach (var (height, preference) in new[] { (0, "best"), (2160, "best"), (1440, "best"),
+            (1080, "hd"), (720, "hd"), (480, "basic"), (360, "basic") })
+        {
+            var selection = request with { Quality = height };
+            Check(DownloadEngine.PageQuality(selection) == preference, $"WebKit preference for {height}");
+            Check(DownloadEngine.PageQuality(selection with { Mode = OutputMode.AudioOnly }) == "basic",
+                "Audio-only mode has no need for a second video source");
+        }
         var args = DownloadEngine.BiliPageArguments(request, "tools", "tmp", "ready").ToArray();
         Check(!args.Contains(request.Link) && args.TakeLast(5).SequenceEqual(
             ["--http-chunk-size", "1M", "--no-clean-info-json", "--load-info-json", "-"]),

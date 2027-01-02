@@ -135,6 +135,7 @@
                         <ComboBox x:Name="Quality" AutomationProperties.Name="优先画质" ToolTip="以公开可用的画质为准">
                             <ComboBoxItem Content="最高可用"/>
                             <ComboBoxItem Content="4K · 2160P"/>
+                            <ComboBoxItem Content="1440P"/>
                             <ComboBoxItem Content="1080P"/>
                             <ComboBoxItem Content="720P"/>
                             <ComboBoxItem Content="480P"/>

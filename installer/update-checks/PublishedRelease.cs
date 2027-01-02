@@ -5,7 +5,7 @@ using Bdownload;
 internal static class PublishedRelease
 {
     private static readonly UpdateFeed Feed = new(UpdateFeed.Client, UpdateKey.PublicKey);
-    private static readonly Version Baseline = new(1, 7, 0);
+    private static readonly Version Baseline = new(1, 7, 1);
 
     private static string Platform => (OperatingSystem.IsMacOS(), RuntimeInformation.ProcessArchitecture) switch
     {
@@ -15,16 +15,16 @@ internal static class PublishedRelease
         _ => throw new PlatformNotSupportedException()
     };
 
-    // Immutable digests from the first release with an automatic updater.
+    // Immutable digests from the previous stable release.
     // Never substitute a moving latest version for the reference installation.
     private static UpdatePackage Reference => Platform switch
     {
-        "osx-arm64" => new(Baseline, "Bdownload-1.7.0-osx-arm64.dmg", 137333857,
-            "9C2CA318B82ECAAB99934F8575097AFCBFFD317C8D1D343A404FD8C461444ABF"),
-        "osx-x64" => new(Baseline, "Bdownload-1.7.0-osx-x64.dmg", 146121070,
-            "70D930EE3B6CADDB0BCE20A74073D2E5A4DBC69AECF8605CB2F861033BFDB1E3"),
-        "win-x64" => new(Baseline, "Bdownload-Setup-1.7.0-x64.exe", 148222097,
-            "3FCC30A79E2E82E4248801EA9C21BF69F25B830987263EBEFA0A224CCC0068B0"),
+        "osx-arm64" => new(Baseline, "Bdownload-1.7.1-osx-arm64.dmg", 137357135,
+            "C69FF8CADCA095C58A17E6423F4FF890F108A9BCE3360ED195C23EC30EB4C449"),
+        "osx-x64" => new(Baseline, "Bdownload-1.7.1-osx-x64.dmg", 146172901,
+            "A00BA9718BAEC7E288E102C0876642E38C9647E55C32BC3A052645AC9E65F627"),
+        "win-x64" => new(Baseline, "Bdownload-Setup-1.7.1-x64.exe", 148234123,
+            "509793BA15716351445E3FA55F329F216A8B8ED764BB74B4F60C5719D8070DCC"),
         _ => throw new PlatformNotSupportedException()
     };
 
@@ -39,7 +39,7 @@ internal static class PublishedRelease
         return await Feed.DownloadAsync(baseline, Path.Combine(root, "previous"), _ => { }, token);
     }
 
-    // Use the same source and assembly version as the v1.7.0 client. The ONLY
+    // Use the same source and assembly version as the v1.7.1 client. The ONLY
     // substituted operation is dispatch to an installer after clean shutdown.
     // Mac tests subsequently run the worker against the downloaded app in scratch.
     internal static async Task<string> CheckAsync(string root, Version expected, CancellationToken token)

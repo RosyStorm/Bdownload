@@ -21,9 +21,9 @@
 3. 在同一个正式版草稿中上传四个下载文件和 `Bdownload-update.json`，检查远端文件的长度与摘要，设置为最新正式版后发布。客户端从 `https://github.com/RosyStorm/Bdownload/releases/latest/download/Bdownload-update.json` 获取清单。请勿更改附件名或只上传安装包。缺少有效签名时客户端不会自动安装。
 4. 用旧版本的「更新」检查已发布清单。v1.6.0 及更早版本需手动升级。开发时 `tests/UpdateChecks.cs` 使用一次性测试密钥，`installer/update-checks` 在隔离目录验证真实的安装逻辑。
 
-正式发布时，[自动更新验证](../.github/workflows/verify-updates.yml) 会在 Apple 芯片、Intel 和 Windows x64 上使用 v1.7.0 的版本号和验证公钥，读取最新签名清单，完整下载安装包并检查退出时只提交一次更新。Mac 测试还会在临时目录中安装已发布的 v1.7.0，依次验证错误摘要、损坏的 DMG、替换失败后的回滚和升级后启动。Windows 正式包只校验下载，安装逻辑由下方隔离安装测试覆盖。
+正式发布时，[自动更新验证](../.github/workflows/verify-updates.yml) 会在 Apple 芯片、Intel 和 Windows x64 上使用 v1.7.1 的版本号和验证公钥，读取最新签名清单，完整下载安装包并检查退出时只提交一次更新。Mac 测试还会在临时目录中安装已发布的 v1.7.1，依次验证错误摘要、损坏的 DMG、替换失败后的回滚和升级后启动。Windows 正式包只校验下载，安装逻辑由下方隔离安装测试覆盖。
 
-可在目标系统上运行 `dotnet run --project installer/update-checks/UpdateChecks.csproj -c Release -- --published 1.7.1` 复查，将最后一个参数换成当前正式版号。构建 Mac 包时可选设置环境变量 `BDOWNLOAD_BILI_LIVE` 为有权下载的公开 BV 号，以便在临时目录内实测下载与完整音视频解码。测试完成后会清理媒体文件。
+可在目标系统上运行 `dotnet run --project installer/update-checks/UpdateChecks.csproj -c Release -- --published 1.7.2` 复查，将最后一个参数换成当前正式版号。构建 Mac 包时可选设置环境变量 `BDOWNLOAD_BILI_LIVE` 为有权下载的公开 BV 号，以便在临时目录内实测下载与完整音视频解码。同时将 `BDOWNLOAD_BILI_MIN_HEIGHT` 设为 `1080` 可分别验收「最高可用」和 1080P，要求每个成品的短边达到 1080 像素。测试完成后会清理媒体文件。
 
 验证公钥位于 `src/UpdateKey.cs`。签名私钥由 Windows DPAPI 绑定到创建它的用户配置，保存在仓库外的 `%LOCALAPPDATA%\BdownloadPublisher\release-signing-key.dpapi`。不要提交、上传或公开密钥。请保留原发布账户及其密钥的安全备份。单独复制该文件到另一账户不能解密。初始化选项仅供首次建立独立发布身份，不能用于日常更新。若丢失原密钥，已安装的客户端无法自动信任新密钥，需要手动升级。
 

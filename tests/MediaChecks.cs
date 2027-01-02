@@ -71,6 +71,7 @@ internal static class MediaChecks
         catch (InvalidDataException e) when (e.Message.Contains("时长")) { }
         Check(!File.Exists(invalid) && !Directory.EnumerateFiles(folder, ".bd-*").Any(), "Temporary files leaked");
         await CheckPlaylistAsync(engine, tools, folder, input, separate, sound, token);
+        await CheckQualityAsync();
 
         if (online)
         {
@@ -96,6 +97,39 @@ internal static class MediaChecks
             }
             Check(Directory.EnumerateFiles(output, "*", SearchOption.AllDirectories).Count() == 6,
                 "Expected three MP4 files, two M4A files and one ASS file");
+        }
+
+        async Task CheckQualityAsync()
+        {
+            // One real H.264 frame per size keeps the test cheap. Scramble the
+            // input order so selecting the first or last format cannot pass.
+            var formats = new List<object>();
+            foreach (var (height, color) in new[] { (1440, "red"), (2160, "blue"), (1080, "green") })
+            {
+                int width = height * 16 / 9;
+                string file = Path.Combine(folder, $"track-{height}.mp4");
+                await ToolAsync("ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i",
+                    $"color=c={color}:s={width}x{height}:r=1:d=1", "-c:v", "libx264", "-threads", "1",
+                    "-preset", "ultrafast", "-n", file);
+                formats.Add(new { url = new Uri(file).AbsoluteUri, format_id = $"v{height}", width, height,
+                    vcodec = "avc1", acodec = "none" });
+            }
+            formats.Add(new { url = new Uri(sound).AbsoluteUri, format_id = "a1", vcodec = "none", acodec = "mp4a" });
+            var metadata = JsonSerializer.Serialize(new { id = "quality", title = "选轨", extractor = "bilibili",
+                extractor_key = "BiliBili", duration = 1, formats });
+            foreach (var quality in new[] { 0, 1440, 1080 })
+            {
+                var request = new DownloadRequest("https://www.bilibili.com/video/BV1gE411a7hi?p=1",
+                    Path.Combine(folder, $"选轨-{quality}"), quality, false);
+                var report = new Capture();
+                await engine.DownloadBiliPartsAsync(request, report, token, (partials, ready) =>
+                    DownloadEngine.BiliPageArguments(request, tools, partials, ready).Prepend("--enable-file-urls"), metadata);
+                var result = await engine.ProbeAsync(report.Results.Single().File!, token);
+                int expected = quality == 0 ? 2160 : quality;
+                Check(result.HasAudio && result.Resolution == $"{expected * 16 / 9} × {expected}",
+                    $"Expected {expected}p with audio for quality {quality}, got {result.Resolution}, audio={result.HasAudio}");
+            }
+            Console.WriteLine("Bilibili local track selection passed for best (2160p), 1440p and 1080p with audio.");
         }
 
         async Task AssertTracksAsync(string file, bool video, bool audio)

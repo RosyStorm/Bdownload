@@ -15,7 +15,7 @@ public partial class MainWindow : Window
     private readonly string _settings;
     private readonly DownloadEngine _engine;
     internal readonly ObservableCollection<DownloadItem> Items = [];
-    private static readonly int[] Qualities = [0, 2160, 1080, 720, 480, 360];
+    private static readonly int[] Qualities = [0, 2160, 1440, 1080, 720, 480, 360];
     private CancellationTokenSource? _cancellation;
     private bool _busy, _exiting;
     private string _folder;
