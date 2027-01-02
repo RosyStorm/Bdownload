@@ -205,6 +205,18 @@ final class PublicPage: NSObject, WKNavigationDelegate {
             if (!(data.dash?.video?.length || data.durl?.length)) return null;
             const media = take(data, ["quality","timelength","format","video_codecid","is_preview","drm_type",
                 "is_drm","need_login","needLogin","need_pay"]);
+            if (!window.__publicCheck) {
+                const tests = window.__publicCheck = [];
+                for(const path of ["player/playurl","player/wbi/playurl"]) {
+                    const url = new URL("https://api.bilibili.com/x/" + path);
+                    url.search = new URLSearchParams({bvid:root.bvid, cid:root.cid,fnval:4048});
+                    fetch(url, {credentials:"include",redirect:"error"}).then(r=>r.ok ? r.json() : {code:r.status})
+                        .then(j=>tests.push([path, Number(j.code), j.data?.quality, j.data?.is_preview, (j.data?.dash?.video || []).map(v=>v.height)]))
+                        .catch(()=>tests.push([path, -1]));
+                }
+            }
+            if(window.__publicCheck.length < 2) return null;
+            media.check = [window.__publicCheck, (data.support_formats||[]).map(f=>[Number(f.quality),!!f.need_login,!!f.need_vip]), data.accept_quality];
             const track = t => take(t, ["id","baseUrl","base_url","backupUrl","backup_url","bandwidth",
                 "mimeType","mime_type","codecs","width","height","frameRate","frame_rate","codecid","drm_type","is_drm"]);
             if (data.dash) media.dash = {

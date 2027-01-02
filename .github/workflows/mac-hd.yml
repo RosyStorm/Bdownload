@@ -48,6 +48,7 @@ jobs:
           u='https://api.bilibili.com/x/'
           d=json.load(sys.stdin)
           print('Probe player', d['play']['data'].get('quality'),sorted(set(t['height'] for t in d['play']['data']['dash']['video'])))
+          print('Probe tracks', d['play']['data'].get('check'))
           cid=str(d['state']['cid'])
           get('standard',u+'player/playurl?bvid='+bv+'&cid='+str(cid)+'&qn=80&fnval=4048&fourk=1')
           get('standard web',u+'player/wbi/playurl?bvid='+bv+'&cid='+str(cid)+'&qn=80&fnval=4048&fourk=1')
