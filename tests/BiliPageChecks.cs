@@ -42,9 +42,15 @@ internal static class BiliPageChecks
         })!;
 
         var parsed = DownloadEngine.ParseBiliPage(fixture.ToJsonString(), Id, 1);
+        var request = new DownloadRequest("https://www.bilibili.com/video/" + Id, "out", 0, false);
+        var args = DownloadEngine.BiliPageArguments(request, "tools", "tmp", "ready").ToArray();
+        Check(!args.Contains(request.Link) && args.TakeLast(5).SequenceEqual(
+            ["--http-chunk-size", "1M", "--no-clean-info-json", "--load-info-json", "-"]),
+            "The player handoff must use bounded HTTP ranges and avoid re-extracting the watch page");
         using var json = JsonDocument.Parse(parsed.InfoJson);
         var item = json.RootElement;
         Check(parsed.PageCount == 1 && !item.TryGetProperty("entries", out _) &&
+            !item.TryGetProperty("webpage_url", out _) &&
             item.GetProperty("duration").GetDouble() == 10, "Expected one Bilibili item");
         var formats = item.GetProperty("formats").EnumerateArray().ToArray();
         Check(formats.Length == 2, "Expected one video and one audio format");

@@ -57,10 +57,15 @@ internal sealed partial class DownloadEngine
             string partUrl = url.GetLeftPart(UriPartial.Path) + "?p=" + page.ToString(CultureInfo.InvariantCulture);
             var part = request with { Link = partUrl, AllParts = false };
             await DownloadBiliPartsAsync(part, progress, token, (partials, ready) =>
-                Arguments(part, partUrl, helperDirectory, partials, ready).SkipLast(2)
-                    .Concat(["--no-clean-info-json", "--load-info-json", "-"]), source.InfoJson);
+                BiliPageArguments(part, helperDirectory, partials, ready), source.InfoJson);
         }
     }
+
+    // Some embedded-player CDNs reject whole-file requests (HTTP 567).
+    // Use the same bounded byte-range transport for video and audio.
+    internal static IEnumerable<string> BiliPageArguments(DownloadRequest part, string tools, string partials, string ready) =>
+        Arguments(part, part.Link, tools, partials, ready).SkipLast(2)
+            .Concat(["--http-chunk-size", "1M", "--no-clean-info-json", "--load-info-json", "-"]);
 
     internal static BiliPage ParseBiliPage(string json, string requestedId, int page)
     {
@@ -137,12 +142,13 @@ internal sealed partial class DownloadEngine
             var caption = CleanText(Value(state, "title"));
             if (caption.Length == 0 || duration <= 0) throw new InvalidDataException(NoPublicMedia);
             bool multi = pages.GetArrayLength() > 1;
+            // Do not supply webpage_url. After a media error yt-dlp otherwise
+            // re-extracts the original 412 page and hides the transfer failure.
             var info = new
             {
                 id = multi ? $"{id}_p{page}" : id,
                 title = multi ? $"{caption} P{page} {CleanText(Value(selected, "part"))}" : caption,
                 duration, formats, extractor = "bilibili", extractor_key = "BiliBili",
-                webpage_url = $"https://www.bilibili.com/video/{id}?p={page}",
                 subtitles = new { danmaku = new[] { new { url = $"https://comment.bilibili.com/{cid}.xml", ext = "xml" } } }
             };
             return new(JsonSerializer.Serialize(info), pages.GetArrayLength());

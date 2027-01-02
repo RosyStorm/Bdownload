@@ -36,7 +36,10 @@ final class PublicPage: NSObject, WKNavigationDelegate {
         view = WKWebView(frame: CGRect(x: 0, y: 0, width: 900, height: 600), configuration: config)
         view.navigationDelegate = self
         view.load(URLRequest(url: playerURL))
-        DispatchQueue.main.asyncAfter(deadline: .now() + 25) { self.finish(5, reason: self.latest) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 25) {
+            if self.latest == "waiting status" { self.finish(4, reason: "denied") }
+            self.finish(5, reason: self.latest)
+        }
     }
 
     private func trusted(_ url: URL?) -> Bool {
@@ -99,7 +102,7 @@ final class PublicPage: NSObject, WKNavigationDelegate {
         view.evaluateJavaScript(Self.extract) { value, error in
             guard self.accepted, attempt == self.generation, self.trusted(self.view.url) else { return }
             if error != nil { self.latest = "script" }
-            if let json = value as? String, json.range(of: #"^waiting [a-zA-Z0-9 ,]{1,200}$"#, options:.regularExpression) != nil {
+            if let json = value as? String, ["waiting manifest", "waiting view", "waiting play", "waiting status"].contains(json) {
                 self.latest = json
             } else if let json = value as? String {
                 if ["denied", "restricted", "page", "identity"].contains(json) {
@@ -178,7 +181,7 @@ final class PublicPage: NSObject, WKNavigationDelegate {
             if (root.seasonId || root.episodeId) return "restricted";
             const {view, play} = window.__bdPublicData || {};
             if (!view || !play) return !view ? "waiting view" : "waiting play";
-            if (view.code !== 0 || play.code !== 0 || !play.data) return "waiting status " + Math.abs(Number(view.code)) + " " + Math.abs(Number(play.code));
+            if (view.code !== 0 || play.code !== 0 || !play.data) return "waiting status";
             const video = view.video, data = play.data;
             if ((play.bvid !== root.bvid && play.aid !== String(root.aid)) || play.cid !== String(root.cid)) return "identity";
             const deny = value => ![undefined, null, false, "false", 0, "0", ""].includes(value);

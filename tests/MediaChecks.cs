@@ -142,8 +142,7 @@ internal static class MediaChecks
             Path.Combine(folder, "播放页管道"), 0, false);
         var received = new Capture();
         await engine.DownloadBiliPartsAsync(piped, received, token, (partials, ready) =>
-            DownloadEngine.Arguments(piped, piped.Link, tools, partials, ready).SkipLast(2)
-                .Concat(["--no-clean-info-json", "--enable-file-urls", "--load-info-json", "-"]),
+            DownloadEngine.BiliPageArguments(piped, tools, partials, ready).Prepend("--enable-file-urls"),
             JsonSerializer.Serialize(Part("P1", video, Audio(sound))));
         var outputFile = received.Results.Single().File!;
         Check(DownloadEngine.IsOutputFile(piped.Folder, outputFile) &&
@@ -155,8 +154,7 @@ internal static class MediaChecks
         try
         {
             await engine.DownloadBiliPartsAsync(incomplete, new Capture(), token, (partials, ready) =>
-                DownloadEngine.Arguments(incomplete, incomplete.Link, tools, partials, ready).SkipLast(2)
-                    .Concat(["--no-clean-info-json", "--enable-file-urls", "--load-info-json", "-"]),
+                DownloadEngine.BiliPageArguments(incomplete, tools, partials, ready).Prepend("--enable-file-urls"),
                 JsonSerializer.Serialize(Part("P2", video)));
             throw new Exception("WebKit merged mode must not silently publish a video-only input");
         }
