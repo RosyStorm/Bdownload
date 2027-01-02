@@ -1,21 +1,26 @@
 using Bdownload;
 using System.Runtime.InteropServices;
 
-if ((args.Length != 1 && args is not [_, "--live"]) || !Directory.Exists(args[0]))
+if ((args.Length != 1 && args is not [_, "--live" or "--bili-live"]) || !Directory.Exists(args[0]))
 {
-    Console.Error.WriteLine("Usage: dotnet run --project mac-tests/MacChecks.csproj -c Release -- /path/to/tools");
+    Console.Error.WriteLine("Usage: dotnet run --project mac-tests/MacChecks.csproj -c Release -- /path/to/tools [--live | --bili-live]");
     return 2;
 }
 
 var tools = Path.GetFullPath(args[0]);
-Console.WriteLine($"Testing {RuntimeInformation.RuntimeIdentifier} ({RuntimeInformation.ProcessArchitecture}) with {tools}");
+Console.WriteLine($"Testing {RuntimeInformation.RuntimeIdentifier} ({RuntimeInformation.ProcessArchitecture})");
 foreach (var tool in new[] { "yt-dlp", "ffmpeg", "ffprobe" })
 {
     var path = DownloadEngine.ToolPath(tools, tool);
-    if (!File.Exists(path)) throw new FileNotFoundException("Missing bundled tool", path);
+    if (!File.Exists(path))
+    {
+        Console.Error.WriteLine($"Missing bundled tool {tool}");
+        return 2;
+    }
 }
 
-if (args.Length == 2) return await LiveChecks.RunAsync(tools);
+if (args is [_, "--bili-live"]) return await BiliLiveChecks.RunAsync(tools);
+if (args is [_, "--live"]) return await LiveChecks.RunAsync(tools);
 
 // Keep both settings and downloaded files separate from the user's real library.
 var work = Directory.CreateTempSubdirectory("Bdownload Mac ");

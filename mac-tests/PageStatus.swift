@@ -40,6 +40,30 @@ final class Inspector: NSObject, WKNavigationDelegate {
                 next()
             }
         }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
+            guard let self = self, self.name == name else { return }
+            self.view.evaluateJavaScript("""
+              (() => {
+                const state = window.__INITIAL_STATE__ || {}, p = window.__playinfo__ || {};
+                const data = p.data || p.result || p;
+                const keys = node => Object.keys(node || {}).filter(x=>/^[a-zA-Z_]{1,30}$/.test(x)).slice(0,65);
+                const fields = {}; for (const key of keys(state)) {
+                    if (/video|detail|base|info|page|avid|bvid|archive|part|cid|epInfo/i.test(key)) {
+                      fields[key] = keys(state[key]);
+                    }
+                }
+                const host = u => {try{return new URL(u).hostname}catch{return ''}};
+                const tracks = [...(data.dash?.audio || []),...(data.dash?.video || []),...(data.durl || [])];
+                return JSON.stringify({
+                 host:location.hostname, state:keys(state), fields, play:keys(p), data:keys(data), code:p.code,
+                 dash:keys(data.dash), first:keys(tracks[0]), mediaHosts:[...new Set(tracks.map(t=>host(t.baseUrl||t.base_url||t.url)))].slice(0,6),
+                 n:tracks.length, video:keys(state.video?.videoData), detail:keys(state.video?.detail)
+                });
+              })()
+              """) { result, err in
+                  print("Schema \(name) \(result as? String ?? "unavailable")")
+            }
+        }
     }
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
                  decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
