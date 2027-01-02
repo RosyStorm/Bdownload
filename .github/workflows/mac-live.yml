@@ -1,0 +1,54 @@
+name: Mac live downloads
+on:
+  workflow_dispatch:
+  push:
+    branches: [macos-live]
+
+permissions:
+  contents: read
+jobs:
+  live:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            cpu: arm64
+            rid: osx-arm64
+            hash: 824e70109540caafe2a34233348d0ed4eaf5e880a13209df9e9d26427a73bbb7
+          - runner: macos-15-intel
+            cpu: x86_64
+            rid: osx-x64
+            hash: e8653d57d55a6b0c8d505fd4fb50d3ca9860b3eaa34377c82b9efc92db562f72
+    name: Online · ${{ matrix.rid }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 32
+    env:
+      DOTNET_NOLOGO: 1
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      AVALONIA_TELEMETRY_OPTOUT: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.x
+      - name: Install released tools and compile the production engine
+        run: |
+          set -euo pipefail
+          sw_vers
+          test "$(uname -m)" = "${{ matrix.cpu }}"
+          dotnet new globaljson --sdk-version 8.0.100 --roll-forward latestFeature
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/app.dmg" "https://github.com/RosyStorm/Bdownload/releases/download/v1.6.0/Bdownload-1.6.0-${{ matrix.rid }}.dmg"
+          printf '%s  %s\n' "${{ matrix.hash }}" "$RUNNER_TEMP/app.dmg" | shasum -a 256 --check
+          hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/mnt" "$RUNNER_TEMP/app.dmg"
+          ditto "$RUNNER_TEMP/mnt/Bdownload.app" "$RUNNER_TEMP/Bdownload.app"
+          hdiutil detach "$RUNNER_TEMP/mnt"
+          codesign --verify --deep --strict "$RUNNER_TEMP/Bdownload.app"
+          dotnet build mac-tests/MacChecks.csproj -c Release
+      - name: Verify five downloads and decode both tracks
+        env:
+          BDOWNLOAD_LIVE: ${{ secrets.BDOWNLOAD_MAC_LIVE_17 }}
+          BDOWNLOAD_TEST_WECHAT_RESOLVER: '1'
+        run: dotnet mac-tests/bin/Release/net8.0/MacChecks.dll "$RUNNER_TEMP/Bdownload.app/Contents/Helpers" --live

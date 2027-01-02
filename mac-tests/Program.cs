@@ -1,7 +1,7 @@
 using Bdownload;
 using System.Runtime.InteropServices;
 
-if (args.Length != 1 || !Directory.Exists(args[0]))
+if ((args.Length != 1 && args is not [_, "--live"]) || !Directory.Exists(args[0]))
 {
     Console.Error.WriteLine("Usage: dotnet run --project mac-tests/MacChecks.csproj -c Release -- /path/to/tools");
     return 2;
@@ -14,6 +14,8 @@ foreach (var tool in new[] { "yt-dlp", "ffmpeg", "ffprobe" })
     var path = DownloadEngine.ToolPath(tools, tool);
     if (!File.Exists(path)) throw new FileNotFoundException("Missing bundled tool", path);
 }
+
+if (args.Length == 2) return await LiveChecks.RunAsync(tools);
 
 // Keep both settings and downloaded files separate from the user's real library.
 var work = Directory.CreateTempSubdirectory("Bdownload Mac ");
