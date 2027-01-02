@@ -57,7 +57,7 @@ jobs:
           cat > "$RUNNER_TEMP/tools/yt-dlp" <<'SH'
           #!/bin/bash
           if [[ " $* " == *" --load-info-json "* ]]; then
-             python3 -c 'import json,sys; data=json.load(sys.stdin);data.pop("webpage_url",None);print(json.dumps(data))' | "$RUNNER_TEMP/tools/yt-real" "$@" 2> >(tee "$RUNNER_TEMP/result" >&2)
+             python3 -c 'import json,sys; data=json.load(sys.stdin);data.pop("webpage_url",None);print(json.dumps(data))' | "$RUNNER_TEMP/tools/yt-real" --http-chunk-size 1M "$@" 2> >(tee "$RUNNER_TEMP/result" >&2)
           else
              exec "$RUNNER_TEMP/tools/yt-real" "$@"
           fi
