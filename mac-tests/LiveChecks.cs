@@ -126,6 +126,31 @@ internal sealed class LiveChecks : IProgress<Transfer>
                     path.Contains("explore") ? "explore" : path.Contains("discovery") ? "discovery" :
                     path.Contains("captcha") ? "captcha" : path.Contains("error") ? "error" : "other";
                 Console.WriteLine($"Note page HTTP {(int)response.StatusCode}, redirect {next?.Scheme} {next?.Host} {page}, same note {request.RequestUri.Segments[^1] == next?.Segments[^1]}");
+                if (response.IsSuccessStatusCode)
+                {
+                    await response.Content.LoadIntoBufferAsync(8 * 1024 * 1024);
+                    var html = await response.Content.ReadAsStringAsync(token);
+                    var flags = new[] { "window.__INITIAL_STATE__", "__NEXT_DATA__", "noteData", "noteDetailMap", "noteId",
+                        "video", "originVideoKey", "masterUrl", "hasWatermark", "allowDownload", "drmType", "og:video", "backupUrls",
+                        "errorCode", "captcha", "login", "noteDetail", "initialState", "xhslink", "mp4", "xhscdn", "rednotecdn" };
+                    Console.WriteLine($"Note HTML size {html.Length} hasID {html.Contains(request.RequestUri.Segments[^1])} flags {string.Join(" ", flags.Where(f => html.Contains(f)))}");
+                    var hosts = Regex.Matches(html.Replace("\\u002F", "/").Replace("\\/", "/"), @"https?://([a-z0-9.-]{2,80})/")
+                        .Select(m => m.Groups[1].Value).Where(s => s.Contains("video") || s.Contains("cdn") || s.Contains("sns-")).Distinct().Take(15);
+                    Console.WriteLine("Note media hosts " + string.Join(", ", hosts));
+                    try
+                    {
+                        var parse = typeof(DownloadEngine).GetMethod("XhsState", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+                        using var data = (JsonDocument)parse.Invoke(null, [html])!;
+                        static string Keys(JsonElement obj) => obj.ValueKind == JsonValueKind.Object
+                            ? string.Join(",", obj.EnumerateObject().Select(p => p.Name).Where(k => Regex.IsMatch(k, "^[A-Za-z]{1,30}$")).Take(40))
+                            : obj.ValueKind.ToString();
+                        Console.WriteLine("Note state keys " + Keys(data.RootElement));
+                        foreach (var field in new[] { "noteData", "note", "noteDetail" })
+                            if (data.RootElement.TryGetProperty(field, out var note))
+                                Console.WriteLine($"Note state {field} keys {Keys(note)}");
+                    }
+                    catch (Exception ex) { Console.WriteLine($"Note parse failed {ex.GetBaseException().GetType().Name}"); }
+                }
             }
             return response;
         }
